@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import type React from 'react'
-import { Box, Stack, Typography } from '@mui/material'
+import { Box, FormControlLabel, Stack, Switch, Typography } from '@mui/material'
 
 import { Panel } from '../Panel'
 import { TONE_COLOR, describeCall, formatSeconds, groupRounds, playerKey } from '../../liveGame'
@@ -75,11 +76,44 @@ function Call({ bid, followed, order, onInspect }: { bid: SessionBid; followed: 
   )
 }
 
-/** Everything said on this lot, newest round on top. */
-export function RoomTranscript({ lotNumber, bids, maxRounds, followedKey = null, onInspect }: Props) {
-  const rounds = groupRounds(bids)
+/** One quiet line standing in for the passes a round folded away. */
+function FoldedPasses({ calls }: { calls: SessionBid[] }) {
   return (
-    <Panel title={`Lot ${lotNumber}, round by round`} slug={pluralize(bids.length, 'call')} flush>
+    <Typography
+      component="li"
+      variant="body2"
+      sx={{ px: { xs: 2, sm: 2.5 }, py: 1, color: 'text.secondary', borderLeft: 3, borderColor: 'transparent' }}
+    >
+      {`${calls.length} passed: ${calls.map((c) => c.player_id).join(', ')}`}
+    </Typography>
+  )
+}
+
+/** Everything said on this lot, newest round on top. Passes can fold away so the bids stand out. */
+export function RoomTranscript({ lotNumber, bids, maxRounds, followedKey = null, onInspect }: Props) {
+  const [hidePasses, setHidePasses] = useState(false)
+  const rounds = groupRounds(bids)
+  const isFollowed = (bid: SessionBid) =>
+    followedKey !== null && (bid.player_ref === followedKey || bid.player_id === followedKey)
+  const folds = (bid: SessionBid) => hidePasses && bid.outcome === 'pass' && !isFollowed(bid)
+  const anyPass = bids.some((b) => b.outcome === 'pass')
+
+  return (
+    <Panel
+      title={`Lot ${lotNumber}, round by round`}
+      slug={pluralize(bids.length, 'call')}
+      action={
+        anyPass ? (
+          <FormControlLabel
+            control={<Switch size="small" color="secondary" checked={hidePasses} onChange={(e) => setHidePasses(e.target.checked)} />}
+            label="Hide passes"
+            slotProps={{ typography: { variant: 'body2', sx: { color: 'text.secondary' } } }}
+            sx={{ mr: 0 }}
+          />
+        ) : undefined
+      }
+      flush
+    >
       {rounds.length === 0 ? (
         <Typography sx={{ color: 'text.secondary', p: 2.5 }}>
           No calls yet. Each round, every agent answers at once.
@@ -97,15 +131,18 @@ export function RoomTranscript({ lotNumber, bids, maxRounds, followedKey = null,
                 {round === maxRounds ? `Round ${round}, final` : `Round ${round}`}
               </Typography>
               <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, pb: 0.5 }}>
-                {calls.map((bid, order) => (
-                  <Call
-                    key={`${playerKey(bid)}-${bid.round}`}
-                    bid={bid}
-                    order={order}
-                    onInspect={onInspect}
-                    followed={followedKey !== null && (bid.player_ref === followedKey || bid.player_id === followedKey)}
-                  />
-                ))}
+                {calls
+                  .filter((bid) => !folds(bid))
+                  .map((bid, order) => (
+                    <Call
+                      key={`${playerKey(bid)}-${bid.round}`}
+                      bid={bid}
+                      order={order}
+                      onInspect={onInspect}
+                      followed={isFollowed(bid)}
+                    />
+                  ))}
+                {calls.some(folds) && <FoldedPasses calls={calls.filter(folds)} />}
               </Box>
             </Box>
           ))}

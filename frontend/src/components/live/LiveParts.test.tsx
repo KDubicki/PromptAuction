@@ -105,6 +105,41 @@ describe('RoomTranscript', () => {
     expect(screen.queryByRole('button', { name: /^Why/ })).not.toBeInTheDocument()
   })
 
+  it('folds passes into one line per round, except the followed agent', async () => {
+    render(
+      <RoomTranscript
+        lotNumber={1}
+        maxRounds={5}
+        followedKey="p3"
+        bids={[
+          bid({ round: 1, outcome: 'leading', bid: 30 }),
+          bid({ round: 1, player_id: 'Kestrel', player_ref: 'p2', outcome: 'pass', bid: 0, reason: 'Too rich.' }),
+          bid({ round: 1, player_id: 'Morrow', player_ref: 'p4', outcome: 'pass', bid: 0, reason: 'Not needed.' }),
+          bid({ round: 1, player_id: 'Lynx', player_ref: 'p3', outcome: 'pass', bid: 0, reason: 'Waiting.' }),
+          bid({ round: 2, player_id: 'Kestrel', player_ref: 'p2', outcome: 'pass', bid: 0, reason: 'Still no.' }),
+        ]}
+      />,
+    )
+    expect(screen.getByText('Too rich.')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Hide passes' }))
+    expect(screen.queryByText('Too rich.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Still no.')).not.toBeInTheDocument()
+    expect(screen.getByText('2 passed: Kestrel, Morrow')).toBeInTheDocument()
+    expect(screen.getByText('1 passed: Kestrel')).toBeInTheDocument()
+    expect(screen.getByText('Waiting.')).toBeInTheDocument()
+    expect(screen.getByText('Bids 30')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Hide passes' }))
+    expect(screen.getByText('Too rich.')).toBeInTheDocument()
+    expect(screen.queryByText(/passed:/)).not.toBeInTheDocument()
+  })
+
+  it('offers no pass toggle when nobody passed', () => {
+    render(<RoomTranscript lotNumber={1} maxRounds={5} bids={[bid()]} />)
+    expect(screen.queryByRole('switch', { name: 'Hide passes' })).not.toBeInTheDocument()
+  })
+
   it('opens a call by click or keyboard', async () => {
     const onInspect = vi.fn()
     render(<RoomTranscript lotNumber={1} maxRounds={5} bids={[bid()]} onInspect={onInspect} />)
