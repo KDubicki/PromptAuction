@@ -4,6 +4,17 @@ import { fonts, line, palette, radius, text, type ColorMode } from './tokens'
 
 export { fonts, palette, radius, type ColorMode } from './tokens'
 
+/** Outline of a secondary button: firmer than a panel border so it still reads as pressable. */
+const neutralBorder: Record<ColorMode, string> = {
+  dark: 'rgba(159, 176, 196, 0.45)',
+  light: 'rgba(74, 92, 114, 0.40)',
+}
+
+const neutralHover: Record<ColorMode, string> = {
+  dark: 'rgba(159, 176, 196, 0.10)',
+  light: 'rgba(74, 92, 114, 0.08)',
+}
+
 /**
  * Builds the console theme for a colour mode.
  *
@@ -95,7 +106,30 @@ export function buildTheme(mode: ColorMode): Theme {
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
-          root: { borderRadius: radius.sm, minHeight: 40, paddingInline: 16 },
+          root: {
+            borderRadius: radius.sm,
+            minHeight: 40,
+            paddingInline: 16,
+            // Brass means "won". Only a filled primary button carries it; the
+            // secondary actions around it (Edit, History, Cancel) stay neutral.
+            variants: [
+              {
+                props: { variant: 'outlined', color: 'primary' },
+                style: {
+                  color: t.primary,
+                  borderColor: neutralBorder[mode],
+                  '&:hover': { borderColor: c.slate, backgroundColor: neutralHover[mode] },
+                },
+              },
+              {
+                props: { variant: 'text', color: 'primary' },
+                style: {
+                  color: t.primary,
+                  '&:hover': { backgroundColor: neutralHover[mode] },
+                },
+              },
+            ],
+          },
           sizeSmall: { minHeight: 34 },
           // Touch targets stay comfortable on phones.
           sizeLarge: { minHeight: 48 },

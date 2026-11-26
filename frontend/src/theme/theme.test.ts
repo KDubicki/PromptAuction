@@ -28,6 +28,21 @@ describe('buildTheme', () => {
     expect(theme.typography.caption.fontFamily).toContain('IBM Plex Mono')
   })
 
+  it('keeps secondary buttons neutral so brass only marks a win or the primary action', () => {
+    for (const mode of ['dark', 'light'] as const) {
+      const theme = buildTheme(mode)
+      const root = theme.components?.MuiButton?.styleOverrides?.root as {
+        variants: { props: { variant: string; color: string }; style: { color: string } }[]
+      }
+      const neutral = root.variants.map((v) => `${v.props.variant}/${v.props.color}`)
+      expect(neutral).toEqual(['outlined/primary', 'text/primary'])
+      for (const v of root.variants) {
+        expect(v.style.color).toBe(theme.palette.text.primary)
+        expect(v.style.color).not.toBe(theme.palette.primary.main)
+      }
+    }
+  })
+
   it('keeps button labels in sentence case', () => {
     expect(buildTheme('dark').typography.button.textTransform).toBe('none')
   })
