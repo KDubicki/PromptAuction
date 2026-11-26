@@ -207,7 +207,6 @@ In docker-compose the frontend is accessible on port **5173** (mapping 5173:80).
 3. **Authentication** — protect Admin Panel
 4. **SPA fallback** — nginx 404s on deep links (`/admin` etc.); the image needs
    `try_files $uri $uri/ /index.html;`
-5. **Error boundaries** — component-level error handling
 7. **Storybook** — isolated component development (optional)
 
 ## Backend Interaction
