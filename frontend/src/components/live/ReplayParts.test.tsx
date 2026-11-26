@@ -110,6 +110,24 @@ describe('ReplayStage', () => {
     render(<ReplayStage lot={{ ...sold, sold_in_round: null }} lotsCount={4} states={[]} round={0} playing={false} onRound={vi.fn()} onTogglePlay={vi.fn()} />)
     expect(screen.getByRole('status')).toHaveTextContent(/^Sold to Kestrel for 40$/)
   })
+
+  it('says plainly when nobody bid instead of drawing an empty chart', () => {
+    const unsold = lot({ number: 2, status: 'unsold', required: false })
+    const passes = [bid({ lot_number: 2, outcome: 'pass', bid: 0 }), bid({ lot_number: 2, player_ref: 'p2', player_id: 'Kestrel', outcome: 'over_budget', bid: 5000 })]
+    const { rerender } = render(
+      <ReplayStage lot={unsold} lotsCount={4} states={roundStates(passes)} round={1} playing={false} onRound={vi.fn()} onTogglePlay={vi.fn()} />,
+    )
+    expect(screen.getByText('No valid bid came in, so the lot closed after one round.')).toBeInTheDocument()
+    expect(screen.getByText('Nobody bid')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Unsold, nobody bid')
+    expect(screen.queryByRole('group', { name: 'Price by round' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Play replay' })).not.toBeInTheDocument()
+
+    const twoRounds = roundStates([...passes, bid({ lot_number: 2, round: 2, outcome: 'pass', bid: 0 })])
+    rerender(<ReplayStage lot={unsold} lotsCount={4} states={twoRounds} round={1} playing={false} onRound={vi.fn()} onTogglePlay={vi.fn()} />)
+    expect(screen.getByText('No valid bid came in, so the lot closed after 2 rounds.')).toBeInTheDocument()
+    expect(screen.getByText('No bids yet')).toBeInTheDocument()
+  })
 })
 
 describe('AgentDiary', () => {

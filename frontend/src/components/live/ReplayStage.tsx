@@ -103,7 +103,10 @@ function Result({ lot }: { lot: Lot }) {
         px: 2,
         py: 1,
         borderRadius: 2,
-        bgcolor: sold ? 'primary.main' : 'action.hover',
+        // Unsold reads like the dashed empty tile in the lot strip, not like a disabled button.
+        bgcolor: sold ? 'primary.main' : 'transparent',
+        border: sold ? 0 : '1px dashed',
+        borderColor: 'text.disabled',
         color: sold ? 'primary.contrastText' : 'text.secondary',
         fontWeight: 600,
         animation: 'stampIn 380ms cubic-bezier(0.2, 0.9, 0.3, 1.3)',
@@ -122,6 +125,7 @@ export function ReplayStage({ lot, lotsCount, states, round, playing, onRound, o
   const price = state?.price ?? 0
   const shownPrice = useCountUp(price, { durationMs: 450 })
   const atEnd = round >= total
+  const nobodyBid = lot.status === 'unsold' && total > 0 && states.every((s) => s.price === 0)
 
   return (
     <Card component="section" aria-labelledby="replay-lot" sx={{ overflow: 'hidden' }}>
@@ -180,6 +184,8 @@ export function ReplayStage({ lot, lotsCount, states, round, playing, onRound, o
                     {state.leader}
                   </Box>
                 </>
+              ) : nobodyBid && atEnd ? (
+                'Nobody bid'
               ) : (
                 'No bids yet'
               )}
@@ -187,7 +193,17 @@ export function ReplayStage({ lot, lotsCount, states, round, playing, onRound, o
           </Stack>
         </Stack>
 
-        {total > 0 ? (
+        {nobodyBid ? (
+          <Stack
+            direction="row"
+            sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', pt: 2, borderTop: 1, borderColor: 'divider' }}
+          >
+            <Typography sx={{ color: 'text.secondary' }}>
+              No valid bid came in, so the lot closed after {total === 1 ? 'one round' : `${total} rounds`}.
+            </Typography>
+            <Result lot={lot} />
+          </Stack>
+        ) : total > 0 ? (
           <Stack spacing={1.5}>
             <RoundChart lotNumber={lot.number} states={states} round={round} onRound={onRound} />
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
