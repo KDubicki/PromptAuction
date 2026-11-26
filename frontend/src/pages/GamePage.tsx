@@ -24,6 +24,10 @@ const STATUS_LABEL: Record<GameStatus, string> = {
   pending: 'Not started',
 }
 
+/** Where arrow keys and Space already mean something, the page leaves them alone. */
+const OWNS_ARROWS = 'input, textarea, select, [contenteditable="true"], [role="slider"], [role="listbox"], [role="menu"], [role="radiogroup"], [role="tablist"], [role="dialog"]'
+const OWNS_SPACE = 'button, a, [role="button"], [role="switch"], [role="checkbox"]'
+
 /** How long each replayed round stays on screen, and how long a closed lot holds before the next. */
 const ROUND_MS = 1300
 const LOT_HOLD_MS = 2400
@@ -130,6 +134,27 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
     setPlaying(true)
   }
 
+  const lastReachable = Math.max(...session.lots.filter((l) => reachable(l.number)).map((l) => l.number), 1)
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (inspected !== null) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest(OWNS_ARROWS)) return
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        const next = Math.min(lastReachable, Math.max(1, viewNumber + (event.key === 'ArrowRight' ? 1 : -1)))
+        event.preventDefault()
+        if (next !== viewNumber) selectLot(next)
+      } else if (event.key === ' ' && !isLiveView && states.length > 0 && !target?.closest(OWNS_SPACE)) {
+        event.preventDefault()
+        togglePlay()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
   const replayLeader = states[round - 1]?.leaderRef ?? null
   const seats = isLiveView
     ? { roster: session.roster, calls: latestCalls(lotBids), leaderRef: session.auction?.leader_ref ?? null }
@@ -146,6 +171,7 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
           followedRef={followed?.player_ref ?? null}
           onSelect={selectLot}
           onLive={liveNumber !== null ? () => selectLot(liveNumber) : undefined}
+          keyHint={isLiveView ? '← → to change lots' : '← → to change lots, Space to play'}
         />
       </Card>
 

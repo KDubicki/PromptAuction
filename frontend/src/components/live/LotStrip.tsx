@@ -16,6 +16,8 @@ interface Props {
   followedRef: string | null
   onSelect: (lotNumber: number) => void
   onLive?: () => void
+  /** Keyboard shortcuts the page offers, shown where a keyboard is likely. */
+  keyHint?: string
 }
 
 function tileLabel(lot: Lot, live: boolean): string {
@@ -30,7 +32,7 @@ function tileLabel(lot: Lot, live: boolean): string {
  * The whole session at a glance: one tile per lot, filled to the price it went
  * for. Picking a tile replays that lot.
  */
-export function LotStrip({ lots, selected, liveNumber, followedRef, onSelect, onLive }: Props) {
+export function LotStrip({ lots, selected, liveNumber, followedRef, onSelect, onLive, keyHint }: Props) {
   const selectedRef = useRef<HTMLButtonElement | null>(null)
   const maxPrice = Math.max(1, ...lots.map((l) => l.price ?? 0))
   const reachable = (lot: Lot) => lot.status !== 'pending' || lot.number === liveNumber
@@ -64,6 +66,14 @@ export function LotStrip({ lots, selected, liveNumber, followedRef, onSelect, on
           Lots
         </Typography>
         <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
+          {keyHint && (
+            <Typography
+              variant="caption"
+              sx={{ display: 'none', color: 'text.secondary', mr: 1, '@media (hover: hover) and (min-width: 900px)': { display: 'block' } }}
+            >
+              {keyHint}
+            </Typography>
+          )}
           {viewingPast && onLive && (
             <Button size="small" variant="contained" color="secondary" onClick={onLive}>
               Back to live

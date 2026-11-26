@@ -194,4 +194,63 @@ describe('GamePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pause replay' }))
     expect(screen.getByRole('button', { name: 'Play replay' })).toBeInTheDocument()
   })
+
+  it('moves between lots with the arrow keys and plays a replay with Space', () => {
+    vi.useFakeTimers()
+    setup([finished], finishedBids)
+    renderWithProviders(<GamePage />, { route: '/?lot=1' })
+    expect(screen.getByText('← → to change lots, Space to play')).toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    expect(screen.getByText('Replay, lot 2 of 3')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    expect(screen.getByText('Replay, lot 3 of 3')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
+    expect(screen.getByText('Replay, lot 2 of 3')).toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', metaKey: true })
+    fireEvent.keyDown(document.body, { key: 'x' })
+    expect(screen.getByText('Replay, lot 2 of 3')).toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: ' ' })
+    expect(screen.getByRole('button', { name: 'Pause replay' })).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Pause replay' }), { key: ' ' })
+    expect(screen.getByRole('button', { name: 'Pause replay' })).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: ' ' })
+    expect(screen.getByRole('button', { name: 'Play replay' })).toBeInTheDocument()
+  })
+
+  it('leaves the keys alone while a field or the call inspector has focus', async () => {
+    setup([finished], finishedBids)
+    renderWithProviders(<GamePage />, { route: '/?lot=1' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Why Aurelia answered this way' }))
+    const drawer = await screen.findByRole('dialog')
+    fireEvent.keyDown(document.body, { key: ' ' })
+    expect(screen.queryByRole('button', { name: 'Pause replay', hidden: true })).not.toBeInTheDocument()
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Close' }))
+
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    expect(screen.getByText('Replay, lot 1 of 3')).toBeInTheDocument()
+    input.remove()
+  })
+
+  it('stops the arrow keys at the live lot and ignores Space while live', () => {
+    setup([liveSession()], liveBids)
+    renderWithProviders(<GamePage />)
+    expect(screen.getByText('← → to change lots')).toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    expect(screen.getByRole('heading', { name: 'Golem Core' })).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: ' ' })
+    expect(screen.queryByRole('button', { name: 'Play replay' })).not.toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
+    expect(screen.getByText('Replay, lot 1 of 3')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
+    expect(screen.getByText('Replay, lot 1 of 3')).toBeInTheDocument()
+  })
 })
