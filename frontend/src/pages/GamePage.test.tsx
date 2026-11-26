@@ -60,6 +60,7 @@ describe('GamePage', () => {
     expect(screen.getByRole('heading', { name: 'Live game' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'No auction to watch yet' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Admin' })).toHaveAttribute('href', '/admin')
+    expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument()
   })
 
   it('follows the running auction and polls the session bids', () => {
@@ -74,6 +75,7 @@ describe('GamePage', () => {
     expect(screen.getByRole('heading', { name: 'Standings' })).toBeInTheDocument()
     expect(hooks.useSessionBids).toHaveBeenCalledWith('s1', undefined, true)
     expect(screen.queryByRole('combobox', { name: 'Session' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
   })
 
   it('looks back at a closed lot during a live game, then returns to live', async () => {

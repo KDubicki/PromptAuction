@@ -6,6 +6,7 @@ import { useGameSessions, useSessionBids } from '../api/hooks'
 import { AgentDiary } from '../components/live/AgentDiary'
 import { AgentInspector } from '../components/live/AgentInspector'
 import { AgentSeats } from '../components/live/AgentSeats'
+import { CopyViewLink } from '../components/live/CopyViewLink'
 import { LotBoard } from '../components/live/LotBoard'
 import { LotStrip } from '../components/live/LotStrip'
 import { ReplayStage } from '../components/live/ReplayStage'
@@ -297,21 +298,26 @@ export function GamePage() {
             </Typography>
           )}
         </Stack>
-        {watchable.length > 1 && session && (
-          <TextField
-            select
-            size="small"
-            label="Session"
-            value={session.id}
-            onChange={(e) => setParams({ session: e.target.value })}
-            sx={{ minWidth: 240 }}
-          >
-            {watchable.map((s) => (
-              <MenuItem key={s.id} value={s.id}>
-                {s.name} ({STATUS_LABEL[s.status].toLowerCase()})
-              </MenuItem>
-            ))}
-          </TextField>
+        {session && (
+          <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
+            <CopyViewLink sessionId={session.id} />
+            {watchable.length > 1 && (
+              <TextField
+                select
+                size="small"
+                label="Session"
+                value={session.id}
+                onChange={(e) => setParams({ session: e.target.value })}
+                sx={{ minWidth: { xs: 0, sm: 240 }, flex: { xs: 1, sm: 'none' } }}
+              >
+                {watchable.map((s) => (
+                  <MenuItem key={s.id} value={s.id}>
+                    {s.name} ({STATUS_LABEL[s.status].toLowerCase()})
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
+          </Stack>
         )}
       </Stack>
 
