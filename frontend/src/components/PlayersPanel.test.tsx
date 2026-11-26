@@ -69,6 +69,26 @@ describe('PlayersPanel', () => {
     expect(screen.getByText('No accepted prompt yet')).toBeInTheDocument()
   })
 
+  it('expands a long prompt in place and folds it back', async () => {
+    const text = `You are Vex, a patient collector.\n${'Buy at fair prices early, spend hard late. '.repeat(5)}`
+    const long: Player = { ...withPrompt, current_version: { ...withPrompt.current_version!, prompt_text: text } }
+    mockPlayers({ data: [long, { ...withPrompt, id: 'p3', name: 'cy' }] })
+    render(<PlayersPanel />)
+
+    const toggles = screen.getAllByRole('button', { name: 'Show full prompt' })
+    expect(toggles).toHaveLength(1)
+    expect(toggles[0]).toHaveAttribute('aria-expanded', 'false')
+    expect(toggles[0]).toHaveAttribute('aria-controls', 'prompt-p1')
+
+    await userEvent.click(toggles[0])
+    const less = screen.getByRole('button', { name: 'Show less' })
+    expect(less).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById('prompt-p1')).toHaveStyle({ whiteSpace: 'pre-wrap' })
+
+    await userEvent.click(less)
+    expect(screen.getByRole('button', { name: 'Show full prompt' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('opens add, edit and history', async () => {
     mockPlayers({ data: [withPrompt] })
     render(<PlayersPanel />)

@@ -10,11 +10,23 @@ import type { Player } from '../types'
 
 type DialogState = { kind: 'closed' } | { kind: 'edit'; player: Player | null }
 
+/** Prompts longer than this rarely fit two lines, so they get a toggle to read in full. */
+const CLAMP_FROM = 140
+
 export function PlayersPanel() {
   const { data: players = [], isLoading, isError, error } = usePlayers()
   const remove = useDeletePlayer()
   const [dialog, setDialog] = useState<DialogState>({ kind: 'closed' })
   const [historyId, setHistoryId] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+
+  const toggleExpanded = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
 
   const confirmDelete = (player: Player) => {
     if (window.confirm(`Delete ${player.name} and all prompt versions?`)) remove.mutate(player.id)
@@ -41,6 +53,9 @@ export function PlayersPanel() {
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {players.map((player) => {
           const current = player.current_version
+          const long = (current?.prompt_text.length ?? 0) > CLAMP_FROM
+          const open = expanded.has(player.id)
+          const promptId = `prompt-${player.id}`
           return (
             <Box
               component="li"
@@ -53,7 +68,7 @@ export function PlayersPanel() {
                 '&:last-of-type': { borderBottom: 0 },
               }}
             >
-              <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 1.5, alignItems: { sm: 'center' } }}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 1.5, alignItems: { sm: open ? 'flex-start' : 'center' } }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{player.name}</Typography>
                   {current ? (
@@ -61,19 +76,32 @@ export function PlayersPanel() {
                       <Typography variant="caption" data-figure sx={{ color: 'text.secondary', flexShrink: 0 }}>
                         v{current.version}
                       </Typography>
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          color: 'text.secondary',
-                          overflowWrap: 'anywhere',
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        {current.prompt_text}
-                      </Typography>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography
+                          id={promptId}
+                          variant="body2"
+                          sx={{
+                            color: open ? 'text.primary' : 'text.secondary',
+                            overflowWrap: 'anywhere',
+                            ...(open
+                              ? { whiteSpace: 'pre-wrap' }
+                              : { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }),
+                          }}
+                        >
+                          {current.prompt_text}
+                        </Typography>
+                        {long && (
+                          <Button
+                            size="small"
+                            aria-expanded={open}
+                            aria-controls={promptId}
+                            onClick={() => toggleExpanded(player.id)}
+                            sx={{ minHeight: 28, px: 0.75, ml: -0.75, mt: 0.25, color: 'text.secondary' }}
+                          >
+                            {open ? 'Show less' : 'Show full prompt'}
+                          </Button>
+                        )}
+                      </Box>
                     </Stack>
                   ) : (
                     <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
