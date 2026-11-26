@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Alert, Box, Button, Stack, Typography } from '@mui/material'
 
 import { AddPlayersDialog } from './AddPlayersDialog'
+import { ConfirmDialog } from './ConfirmDialog'
 import { Panel } from './Panel'
 import { SessionSettingsFields } from './SessionSettingsFields'
-import { parseDraft, toDraft, type SettingsDraft } from './sessionSettings'
+import { estimateCalls, parseDraft, toDraft, TYPICAL_ROUNDS_PER_LOT, type SettingsDraft } from './sessionSettings'
 import { apiErrorMessage, useRemoveFromRoster, useStartGameSession, useUpdateSessionSettings, useUpdateSessionStatus } from '../api/hooks'
 import { pluralize } from '../plural'
 import type { GameSession, RosterEntry } from '../types'
@@ -78,12 +79,34 @@ function SettingsEditor({
   )
 }
 
+const figure = (n: number) => n.toLocaleString('en-US')
+
+/** Starting spends model calls, so the admin sees roughly how many before committing. */
+function StartConfirm({ session, open, onConfirm, onClose }: { session: GameSession; open: boolean; onConfirm: () => void; onClose: () => void }) {
+  const { settings } = session
+  const players = session.roster.length
+  const calls = estimateCalls(players, settings)
+  return (
+    <ConfirmDialog open={open} title={`Start ${session.name}?`} confirmLabel="Start session" onConfirm={onConfirm} onClose={onClose}>
+      <p>
+        {pluralize(players, 'agent')} bid on {pluralize(settings.lots_count, 'lot')}, up to{' '}
+        {pluralize(settings.max_rounds, 'round')} each. Every round asks every agent once.
+      </p>
+      <p>
+        Expect about <strong>{figure(calls.typical)} model calls</strong>: past games took about {TYPICAL_ROUNDS_PER_LOT}{' '}
+        rounds per lot. The most it can take is {figure(calls.most)}.
+      </p>
+    </ConfirmDialog>
+  )
+}
+
 function SessionRosterBody({ session }: { session: GameSession }) {
   const start = useStartGameSession()
   const remove = useRemoveFromRoster()
   const saveSettings = useUpdateSessionSettings()
   const updateStatus = useUpdateSessionStatus()
   const [adding, setAdding] = useState(false)
+  const [confirming, setConfirming] = useState<'start' | 'complete' | null>(null)
   const [draft, setDraft] = useState(toDraft(session.settings))
   const isPending = session.status === 'pending'
   const isLive = session.status === 'running' || session.status === 'paused'
@@ -120,11 +143,7 @@ function SessionRosterBody({ session }: { session: GameSession }) {
               variant="outlined"
               color="error"
               disabled={updateStatus.isPending}
-              onClick={() => {
-                if (window.confirm('End this session now? Unsold lots stay unsold.')) {
-                  updateStatus.mutate({ sessionId: session.id, status: 'completed' })
-                }
-              }}
+              onClick={() => setConfirming('complete')}
             >
               Complete
             </Button>
@@ -139,7 +158,7 @@ function SessionRosterBody({ session }: { session: GameSession }) {
               size="small"
               variant="contained"
               disabled={session.start_blockers.length > 0 || dirty || saveSettings.isPending || start.isPending}
-              onClick={() => start.mutate(session.id)}
+              onClick={() => setConfirming('start')}
             >
               Start session
             </Button>
@@ -228,6 +247,23 @@ function SessionRosterBody({ session }: { session: GameSession }) {
         ))}
       </Box>
       <AddPlayersDialog session={session} open={adding && isPending} onClose={() => setAdding(false)} />
+      <StartConfirm
+        session={session}
+        open={confirming === 'start' && isPending}
+        onConfirm={() => start.mutate(session.id)}
+        onClose={() => setConfirming(null)}
+      />
+      <ConfirmDialog
+        open={confirming === 'complete' && isLive}
+        title={`End ${session.name} now?`}
+        confirmLabel="End session"
+        destructive
+        onConfirm={() => updateStatus.mutate({ sessionId: session.id, status: 'completed' })}
+        onClose={() => setConfirming(null)}
+      >
+        <p>The auction stops at once and the round in progress is dropped.</p>
+        <p>Lots not sold yet stay unsold, and the standings become final. This can't be undone.</p>
+      </ConfirmDialog>
     </Panel>
   )
 }

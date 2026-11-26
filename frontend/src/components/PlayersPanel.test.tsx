@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -100,15 +100,28 @@ describe('PlayersPanel', () => {
     expect(screen.getByText('history:p1')).toBeInTheDocument()
   })
 
-  it('deletes only after confirmation', async () => {
+  it('deletes only after confirming in a dialog', async () => {
     mockPlayers({ data: [withPrompt] })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     render(<PlayersPanel />)
     await userEvent.click(screen.getByRole('button', { name: 'Delete ada' }))
-    expect(confirm).toHaveBeenCalledWith('Delete ada and all prompt versions?')
+    let dialog = screen.getByRole('dialog', { name: 'Delete ada?' })
+    expect(dialog).toHaveTextContent('every prompt version (3 versions)')
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(mutate).not.toHaveBeenCalled()
+
     await userEvent.click(screen.getByRole('button', { name: 'Delete ada' }))
+    dialog = screen.getByRole('dialog', { name: 'Delete ada?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete player' }))
     expect(mutate).toHaveBeenCalledWith('p1')
+  })
+
+  it('leaves out the version count for a player without versions', async () => {
+    mockPlayers({ data: [{ ...bare, latest_version: 0 }] })
+    render(<PlayersPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete bob' }))
+    expect(screen.getByRole('dialog', { name: 'Delete bob?' })).toHaveTextContent("every prompt version. It can't be undone.")
   })
 
   it('disables Delete while a delete is pending', () => {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -76,10 +76,24 @@ describe('SessionRoster', () => {
     expect(screen.getByText('1 player')).toBeInTheDocument()
   })
 
-  it('starts the session', async () => {
+  it('starts the session after showing how many model calls it will take', async () => {
     render(<SessionRoster session={pending} />)
     await userEvent.click(screen.getByRole('button', { name: 'Start session' }))
+    const dialog = screen.getByRole('dialog', { name: 'Start Evening?' })
+    expect(dialog).toHaveTextContent('2 agents bid on 5 lots, up to 10 rounds each.')
+    expect(dialog).toHaveTextContent('Expect about 30 model calls')
+    expect(dialog).toHaveTextContent('The most it can take is 100.')
+    expect(start).not.toHaveBeenCalled()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start session' }))
     expect(start).toHaveBeenCalledWith('s1')
+  })
+
+  it('does not start when the dialog is cancelled', async () => {
+    render(<SessionRoster session={pending} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Start session' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(start).not.toHaveBeenCalled()
   })
 
   it('disables Start and lists blockers', () => {
@@ -181,21 +195,20 @@ describe('SessionRoster', () => {
       expect(screen.getByRole('button', { name: 'Complete' })).toBeInTheDocument()
     })
 
-    it('completes after confirmation', async () => {
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    it('completes after confirming in a dialog', async () => {
       render(<SessionRoster session={running} />)
       await userEvent.click(screen.getByRole('button', { name: 'Complete' }))
-      expect(confirm).toHaveBeenCalledWith('End this session now? Unsold lots stay unsold.')
+      const dialog = screen.getByRole('dialog', { name: 'End Evening now?' })
+      expect(dialog).toHaveTextContent('the round in progress is dropped')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'End session' }))
       expect(updateStatus).toHaveBeenCalledWith({ sessionId: 's1', status: 'completed' })
-      confirm.mockRestore()
     })
 
     it('does nothing when the confirmation is cancelled', async () => {
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
       render(<SessionRoster session={running} />)
       await userEvent.click(screen.getByRole('button', { name: 'Complete' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
       expect(updateStatus).not.toHaveBeenCalled()
-      confirm.mockRestore()
     })
 
     it('has no controls for pending or completed sessions', () => {
@@ -274,6 +287,7 @@ describe('SessionRoster', () => {
       expect(screen.getByRole('button', { name: 'Start session' })).toBeDisabled()
       rerender(<SessionRoster session={{ ...pending, settings: { ...pending.settings, budget: 250 } }} />)
       await userEvent.click(screen.getByRole('button', { name: 'Start session' }))
+      await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start session' }))
       expect(start).toHaveBeenCalledWith('s1')
     })
 

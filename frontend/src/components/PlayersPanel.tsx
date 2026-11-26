@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Alert, Box, Button, Stack, Typography } from '@mui/material'
 
+import { ConfirmDialog } from './ConfirmDialog'
 import { Panel } from './Panel'
 import { PlayerDialog } from './PlayerDialog'
 import { PlayerHistoryDialog } from './PlayerHistoryDialog'
@@ -28,9 +29,8 @@ export function PlayersPanel() {
       return next
     })
 
-  const confirmDelete = (player: Player) => {
-    if (window.confirm(`Delete ${player.name} and all prompt versions?`)) remove.mutate(player.id)
-  }
+  const [deleting, setDeleting] = useState<Player | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   return (
     <Panel
@@ -132,7 +132,10 @@ export function PlayersPanel() {
                     color="error"
                     aria-label={`Delete ${player.name}`}
                     disabled={remove.isPending}
-                    onClick={() => confirmDelete(player)}
+                    onClick={() => {
+                      setDeleting(player)
+                      setConfirmOpen(true)
+                    }}
                   >
                     Delete
                   </Button>
@@ -148,6 +151,20 @@ export function PlayersPanel() {
         onClose={() => setDialog({ kind: 'closed' })}
       />
       <PlayerHistoryDialog playerId={historyId} onClose={() => setHistoryId(null)} />
+      <ConfirmDialog
+        open={confirmOpen}
+        title={`Delete ${deleting?.name ?? 'player'}?`}
+        confirmLabel="Delete player"
+        destructive
+        onConfirm={() => deleting && remove.mutate(deleting.id)}
+        onClose={() => setConfirmOpen(false)}
+      >
+        <p>
+          This removes the player and every prompt version
+          {deleting && deleting.latest_version > 0 ? ` (${pluralize(deleting.latest_version, 'version')})` : ''}. It
+          can't be undone.
+        </p>
+      </ConfirmDialog>
     </Panel>
   )
 }

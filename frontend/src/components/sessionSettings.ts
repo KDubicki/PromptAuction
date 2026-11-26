@@ -45,3 +45,20 @@ export function parseDraft(draft: SettingsDraft): SessionSettings | null {
     max_rounds: Number(draft.max_rounds),
   }
 }
+
+/** Rounds a lot took on average across the games played so far (633 rounds over 205 lots). */
+export const TYPICAL_ROUNDS_PER_LOT = 3
+
+export interface CallEstimate {
+  typical: number
+  most: number
+}
+
+/** Model calls a session will make: every agent answers once per round, on every lot. */
+export function estimateCalls(players: number, settings: SessionSettings): CallEstimate {
+  const perRound = players * settings.lots_count
+  return {
+    typical: perRound * Math.min(TYPICAL_ROUNDS_PER_LOT, settings.max_rounds),
+    most: perRound * settings.max_rounds,
+  }
+}
