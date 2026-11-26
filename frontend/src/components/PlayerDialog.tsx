@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from '@mui/material'
 
+import { useNotify } from './notify'
 import { apiErrorMessage, useAddPromptVersion, useCreatePlayer, useUpdatePlayer } from '../api/hooks'
 import type { Player } from '../types'
 
@@ -21,6 +22,7 @@ const PROMPT_HELPER = 'Give your agent a persona and tell it what to check and h
 
 function PlayerForm({ player, saving, setSaving, onClose }: FormProps) {
   const create = useCreatePlayer()
+  const notify = useNotify()
   const update = useUpdatePlayer()
   const addVersion = useAddPromptVersion()
   const [name, setName] = useState(player?.name ?? '')
@@ -70,6 +72,7 @@ function PlayerForm({ player, saving, setSaving, onClose }: FormProps) {
           await addVersion.mutateAsync({ id: player.id, prompt_text: trimmedPrompt })
         }
       }
+      notify(player === null ? `Added ${trimmedName}` : promptChanged ? `Saved ${trimmedName} with a new prompt version` : `Saved ${trimmedName}`)
       onClose()
     } catch (e) {
       const message = apiErrorMessage(e)

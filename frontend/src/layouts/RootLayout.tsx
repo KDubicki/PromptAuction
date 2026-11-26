@@ -21,6 +21,7 @@ import {
 import { useGameSessions } from '../api/hooks'
 import { DarkModeToggle } from '../components/DarkModeToggle'
 import { LiveIndicator } from '../components/LiveIndicator'
+import { NotifyProvider } from '../components/Notifier'
 import { buildTheme } from '../theme'
 import { useColorMode } from '../theme/useColorMode'
 
@@ -89,6 +90,7 @@ export function RootLayout() {
 
   return (
     <ThemeProvider theme={theme}>
+      <NotifyProvider>
       <CssBaseline />
       <Box
         component="a"
@@ -184,6 +186,7 @@ export function RootLayout() {
           </Box>
         </Box>
       </Box>
+      </NotifyProvider>
     </ThemeProvider>
   )
 }

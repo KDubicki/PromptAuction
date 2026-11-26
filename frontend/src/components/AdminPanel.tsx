@@ -7,6 +7,7 @@ import { PlayersPanel } from './PlayersPanel'
 import { SessionRoster } from './SessionRoster'
 import { SessionStandings } from './SessionStandings'
 import { SessionsPanel } from './SessionsPanel'
+import { useNotify } from './notify'
 import { useGameSessions, usePrompts, useUpdatePromptStatus } from '../api/hooks'
 import type { GameSession, PromptSubmission } from '../types'
 
@@ -38,6 +39,7 @@ function defaultSession(sessions: GameSession[]): GameSession | undefined {
 
 function PromptRow({ prompt, last }: { prompt: PromptSubmission; last: boolean }) {
   const updateStatus = useUpdatePromptStatus()
+  const notify = useNotify()
   const pending = updateStatus.isPending
 
   return (
@@ -75,7 +77,9 @@ function PromptRow({ prompt, last }: { prompt: PromptSubmission; last: boolean }
         <Button
           variant="contained"
           disabled={pending}
-          onClick={() => updateStatus.mutate({ id: prompt.id, status: 'accepted' })}
+          onClick={() =>
+            updateStatus.mutate({ id: prompt.id, status: 'accepted' }, { onSuccess: () => notify(`Accepted ${prompt.player_id}'s prompt`) })
+          }
           sx={{ flex: { xs: 1, md: 'none' } }}
         >
           Accept
@@ -84,7 +88,9 @@ function PromptRow({ prompt, last }: { prompt: PromptSubmission; last: boolean }
           variant="outlined"
           color="error"
           disabled={pending}
-          onClick={() => updateStatus.mutate({ id: prompt.id, status: 'rejected' })}
+          onClick={() =>
+            updateStatus.mutate({ id: prompt.id, status: 'rejected' }, { onSuccess: () => notify(`Rejected ${prompt.player_id}'s prompt`) })
+          }
           sx={{ flex: { xs: 1, md: 'none' } }}
         >
           Reject

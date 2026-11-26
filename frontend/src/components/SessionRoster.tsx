@@ -3,6 +3,7 @@ import { Alert, Box, Button, Stack, Typography } from '@mui/material'
 
 import { AddPlayersDialog } from './AddPlayersDialog'
 import { ConfirmDialog } from './ConfirmDialog'
+import { useNotify } from './notify'
 import { Panel } from './Panel'
 import { SessionSettingsFields } from './SessionSettingsFields'
 import { estimateCalls, parseDraft, toDraft, TYPICAL_ROUNDS_PER_LOT, type SettingsDraft } from './sessionSettings'
@@ -53,6 +54,7 @@ function SettingsEditor({
   dirty: boolean
   save: ReturnType<typeof useUpdateSessionSettings>
 }) {
+  const notify = useNotify()
   const parsed = parseDraft(draft)
   return (
     <Stack spacing={1.5} sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
@@ -62,7 +64,7 @@ function SettingsEditor({
           size="small"
           variant="outlined"
           disabled={parsed === null || !dirty || save.isPending}
-          onClick={() => parsed && save.mutate({ sessionId: session.id, settings: parsed })}
+          onClick={() => parsed && save.mutate({ sessionId: session.id, settings: parsed }, { onSuccess: () => notify('Settings saved') })}
         >
           Save settings
         </Button>
@@ -105,6 +107,7 @@ function SessionRosterBody({ session }: { session: GameSession }) {
   const remove = useRemoveFromRoster()
   const saveSettings = useUpdateSessionSettings()
   const updateStatus = useUpdateSessionStatus()
+  const notify = useNotify()
   const [adding, setAdding] = useState(false)
   const [confirming, setConfirming] = useState<'start' | 'complete' | null>(null)
   const [draft, setDraft] = useState(toDraft(session.settings))
@@ -124,7 +127,9 @@ function SessionRosterBody({ session }: { session: GameSession }) {
                 size="small"
                 variant="outlined"
                 disabled={updateStatus.isPending}
-                onClick={() => updateStatus.mutate({ sessionId: session.id, status: 'paused' })}
+                onClick={() =>
+                  updateStatus.mutate({ sessionId: session.id, status: 'paused' }, { onSuccess: () => notify(`Paused ${session.name}`) })
+                }
               >
                 Pause
               </Button>
@@ -133,7 +138,9 @@ function SessionRosterBody({ session }: { session: GameSession }) {
                 size="small"
                 variant="contained"
                 disabled={updateStatus.isPending}
-                onClick={() => updateStatus.mutate({ sessionId: session.id, status: 'running' })}
+                onClick={() =>
+                  updateStatus.mutate({ sessionId: session.id, status: 'running' }, { onSuccess: () => notify(`Resumed ${session.name}`) })
+                }
               >
                 Resume
               </Button>
@@ -237,7 +244,12 @@ function SessionRosterBody({ session }: { session: GameSession }) {
                   color="error"
                   aria-label={`Remove ${entry.name}`}
                   disabled={remove.isPending}
-                  onClick={() => remove.mutate({ sessionId: session.id, playerId: entry.player_ref })}
+                  onClick={() =>
+                    remove.mutate(
+                      { sessionId: session.id, playerId: entry.player_ref },
+                      { onSuccess: () => notify(`Removed ${entry.name} from ${session.name}`) },
+                    )
+                  }
                 >
                   Remove
                 </Button>
@@ -250,7 +262,7 @@ function SessionRosterBody({ session }: { session: GameSession }) {
       <StartConfirm
         session={session}
         open={confirming === 'start' && isPending}
-        onConfirm={() => start.mutate(session.id)}
+        onConfirm={() => start.mutate(session.id, { onSuccess: () => notify(`Started ${session.name}. The first lot is on the block.`) })}
         onClose={() => setConfirming(null)}
       />
       <ConfirmDialog
@@ -258,7 +270,9 @@ function SessionRosterBody({ session }: { session: GameSession }) {
         title={`End ${session.name} now?`}
         confirmLabel="End session"
         destructive
-        onConfirm={() => updateStatus.mutate({ sessionId: session.id, status: 'completed' })}
+        onConfirm={() =>
+          updateStatus.mutate({ sessionId: session.id, status: 'completed' }, { onSuccess: () => notify(`Ended ${session.name}`) })
+        }
         onClose={() => setConfirming(null)}
       >
         <p>The auction stops at once and the round in progress is dropped.</p>

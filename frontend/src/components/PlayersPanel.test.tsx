@@ -2,9 +2,13 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { NotifyProvider } from './Notifier'
 import { PlayersPanel } from './PlayersPanel'
 import * as hooks from '../api/hooks'
 import type { Player } from '../types'
+
+/** Every finished action reports back through a notice. */
+const withNotice = expect.objectContaining({ onSuccess: expect.any(Function) })
 
 vi.mock('../api/hooks', () => ({
   apiErrorMessage: vi.fn(() => 'boom'),
@@ -114,7 +118,7 @@ describe('PlayersPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete ada' }))
     dialog = screen.getByRole('dialog', { name: 'Delete ada?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete player' }))
-    expect(mutate).toHaveBeenCalledWith('p1')
+    expect(mutate).toHaveBeenCalledWith('p1', withNotice)
   })
 
   it('leaves out the version count for a player without versions', async () => {
@@ -144,5 +148,19 @@ describe('PlayersPanel', () => {
     vi.mocked(hooks.useDeletePlayer).mockReturnValue({ mutate, isError: true, error: new Error('x') } as any)
     render(<PlayersPanel />)
     expect(screen.getByText('boom')).toBeInTheDocument()
+  })
+})
+
+type Opts = { onSuccess?: () => void }
+const succeed = (_: unknown, opts?: Opts) => opts?.onSuccess?.()
+
+describe('PlayersPanel notices', () => {
+  it('confirms a delete', async () => {
+    mutate.mockImplementation(succeed)
+    mockPlayers({ data: [withPrompt] })
+    render(<NotifyProvider><PlayersPanel /></NotifyProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete ada' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete player' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Deleted ada')
   })
 })

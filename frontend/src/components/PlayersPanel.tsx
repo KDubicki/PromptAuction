@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, Box, Button, Stack, Typography } from '@mui/material'
 
 import { ConfirmDialog } from './ConfirmDialog'
+import { useNotify } from './notify'
 import { Panel } from './Panel'
 import { PlayerDialog } from './PlayerDialog'
 import { PlayerHistoryDialog } from './PlayerHistoryDialog'
@@ -17,6 +18,7 @@ const CLAMP_FROM = 140
 export function PlayersPanel() {
   const { data: players = [], isLoading, isError, error } = usePlayers()
   const remove = useDeletePlayer()
+  const notify = useNotify()
   const [dialog, setDialog] = useState<DialogState>({ kind: 'closed' })
   const [historyId, setHistoryId] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
@@ -156,7 +158,7 @@ export function PlayersPanel() {
         title={`Delete ${deleting?.name ?? 'player'}?`}
         confirmLabel="Delete player"
         destructive
-        onConfirm={() => deleting && remove.mutate(deleting.id)}
+        onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => notify(`Deleted ${deleting.name}`) })}
         onClose={() => setConfirmOpen(false)}
       >
         <p>

@@ -3,9 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { NotifyProvider } from './Notifier'
 import { SessionRoster } from './SessionRoster'
 import * as hooks from '../api/hooks'
 import type { GameSession } from '../types'
+
+/** Every finished action reports back through a notice. */
+const withNotice = expect.objectContaining({ onSuccess: expect.any(Function) })
 
 vi.mock('../api/hooks', () => ({
   apiErrorMessage: vi.fn((e: unknown) => `msg:${(e as Error).message}`),
@@ -86,7 +90,7 @@ describe('SessionRoster', () => {
     expect(start).not.toHaveBeenCalled()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start session' }))
-    expect(start).toHaveBeenCalledWith('s1')
+    expect(start).toHaveBeenCalledWith('s1', withNotice)
   })
 
   it('does not start when the dialog is cancelled', async () => {
@@ -105,7 +109,7 @@ describe('SessionRoster', () => {
   it('removes a player with a named button', async () => {
     render(<SessionRoster session={pending} />)
     await userEvent.click(screen.getByRole('button', { name: 'Remove Aurelia' }))
-    expect(remove).toHaveBeenCalledWith({ sessionId: 's1', playerId: 'p1' })
+    expect(remove).toHaveBeenCalledWith({ sessionId: 's1', playerId: 'p1' }, withNotice)
   })
 
   it('opens the add players dialog', async () => {
@@ -184,14 +188,14 @@ describe('SessionRoster', () => {
       render(<SessionRoster session={running} />)
       expect(screen.queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-      expect(updateStatus).toHaveBeenCalledWith({ sessionId: 's1', status: 'paused' })
+      expect(updateStatus).toHaveBeenCalledWith({ sessionId: 's1', status: 'paused' }, withNotice)
     })
 
     it('offers Resume and Complete while paused', async () => {
       render(<SessionRoster session={{ ...running, status: 'paused' }} />)
       expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: 'Resume' }))
-      expect(updateStatus).toHaveBeenCalledWith({ sessionId: 's1', status: 'running' })
+      expect(updateStatus).toHaveBeenCalledWith({ sessionId: 's1', status: 'running' }, withNotice)
       expect(screen.getByRole('button', { name: 'Complete' })).toBeInTheDocument()
     })
 
@@ -201,7 +205,7 @@ describe('SessionRoster', () => {
       const dialog = screen.getByRole('dialog', { name: 'End Evening now?' })
       expect(dialog).toHaveTextContent('the round in progress is dropped')
       await userEvent.click(within(dialog).getByRole('button', { name: 'End session' }))
-      expect(updateStatus).toHaveBeenCalledWith({ sessionId: 's1', status: 'completed' })
+      expect(updateStatus).toHaveBeenCalledWith({ sessionId: 's1', status: 'completed' }, withNotice)
     })
 
     it('does nothing when the confirmation is cancelled', async () => {
@@ -252,10 +256,10 @@ describe('SessionRoster', () => {
       await userEvent.clear(screen.getByLabelText('Budget'))
       await userEvent.type(screen.getByLabelText('Budget'), '250')
       await userEvent.click(save)
-      expect(saveSettings).toHaveBeenCalledWith({
-        sessionId: 's1',
-        settings: { budget: 250, lots_count: 5, max_rounds: 10 },
-      })
+      expect(saveSettings).toHaveBeenCalledWith(
+        { sessionId: 's1', settings: { budget: 250, lots_count: 5, max_rounds: 10 } },
+        withNotice,
+      )
     })
 
     it('blocks Start while the draft is dirty and Discard re-enables it', async () => {
@@ -288,7 +292,7 @@ describe('SessionRoster', () => {
       rerender(<SessionRoster session={{ ...pending, settings: { ...pending.settings, budget: 250 } }} />)
       await userEvent.click(screen.getByRole('button', { name: 'Start session' }))
       await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start session' }))
-      expect(start).toHaveBeenCalledWith('s1')
+      expect(start).toHaveBeenCalledWith('s1', withNotice)
     })
 
     it('disables Start while settings are saving', () => {
@@ -378,5 +382,42 @@ describe('SessionRoster', () => {
       expect(screen.queryByText(/^Lot /)).not.toBeInTheDocument()
       expect(screen.queryByText(/pts/)).not.toBeInTheDocument()
     })
+  })
+})
+
+type Opts = { onSuccess?: () => void }
+const succeed = (_: unknown, opts?: Opts) => opts?.onSuccess?.()
+
+describe('SessionRoster notices', () => {
+  it('reports each finished action', async () => {
+    for (const fn of [start, remove, updateStatus, saveSettings]) fn.mockImplementation(succeed)
+    const { rerender } = render(<NotifyProvider><SessionRoster session={pending} /></NotifyProvider>)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Aurelia' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Removed Aurelia from Evening')
+
+    await userEvent.clear(screen.getByLabelText('Budget'))
+    await userEvent.type(screen.getByLabelText('Budget'), '250')
+    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Settings saved')
+
+    rerender(<NotifyProvider><SessionRoster session={{ ...pending, settings: { ...pending.settings, budget: 250 } }} /></NotifyProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'Start session' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start session' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Started Evening. The first lot is on the block.')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    const live = { ...pending, status: 'running' as const, auction: { lot_number: 1, current_round: 1, highest_bid: 0, leader_ref: null, leader_name: null, void_rounds: 0 } }
+    rerender(<NotifyProvider><SessionRoster session={live} /></NotifyProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Paused Evening')
+
+    rerender(<NotifyProvider><SessionRoster session={{ ...live, status: 'paused' }} /></NotifyProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Resumed Evening')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Complete' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'End session' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Ended Evening')
   })
 })

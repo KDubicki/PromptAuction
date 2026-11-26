@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AddPlayersDialog } from './AddPlayersDialog'
+import { NotifyProvider } from './Notifier'
 import * as hooks from '../api/hooks'
 import type { GameSession, Player } from '../types'
 
@@ -135,5 +136,15 @@ describe('AddPlayersDialog', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
     release()
     await waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+})
+
+describe('AddPlayersDialog notices', () => {
+  it('confirms how many players joined', async () => {
+    render(<NotifyProvider><AddPlayersDialog session={session} open onClose={onClose} /></NotifyProvider>)
+    const list = await open()
+    await userEvent.click(within(list).getByText('Bram'))
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Added 1 player to Evening')
   })
 })

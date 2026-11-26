@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Alert, Autocomplete, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
 
+import { useNotify } from './notify'
 import { apiErrorMessage, useAddToRoster, usePlayers } from '../api/hooks'
+import { pluralize } from '../plural'
 import type { GameSession, Player } from '../types'
 
 interface Props {
@@ -20,6 +22,7 @@ interface FormProps {
 function AddPlayersForm({ session, saving, setSaving, onClose }: FormProps) {
   const { data: players = [] } = usePlayers()
   const addToRoster = useAddToRoster()
+  const notify = useNotify()
   const [selected, setSelected] = useState<Player[]>([])
   const [error, setError] = useState<string | null>(null)
 
@@ -34,6 +37,7 @@ function AddPlayersForm({ session, saving, setSaving, onClose }: FormProps) {
         await addToRoster.mutateAsync({ sessionId: session.id, playerId: player.id })
         setSelected((current) => current.filter((item) => item.id !== player.id))
       }
+      notify(`Added ${pluralize(selected.length, 'player')} to ${session.name}`)
       onClose()
     } catch (e) {
       setError(apiErrorMessage(e))

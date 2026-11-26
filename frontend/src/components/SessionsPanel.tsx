@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 import { Alert, Box, Button, ButtonBase, Stack, TextField, Typography } from '@mui/material'
 
+import { useNotify } from './notify'
 import { Panel } from './Panel'
 import { SessionSettingsFields } from './SessionSettingsFields'
 import { SessionStatus } from './SessionStatus'
@@ -17,6 +18,7 @@ interface Props {
 export function SessionsPanel({ selectedId, onSelect }: Props) {
   const { data: sessions = [], isLoading, isError, error } = useGameSessions()
   const create = useCreateGameSession()
+  const notify = useNotify()
   const [name, setName] = useState('')
   const [draft, setDraft] = useState(toDraft(DEFAULT_SETTINGS))
   const [createError, setCreateError] = useState<string | null>(null)
@@ -32,6 +34,7 @@ export function SessionsPanel({ selectedId, onSelect }: Props) {
       const created = await create.mutateAsync({ name: trimmed, settings })
       setName('')
       onSelect(created.id)
+      notify(`Created ${created.name}. Add players, then start it.`)
     } catch (e) {
       setCreateError(apiErrorMessage(e))
     }

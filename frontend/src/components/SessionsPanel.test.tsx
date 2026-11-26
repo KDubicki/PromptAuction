@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { NotifyProvider } from './Notifier'
 import { SessionsPanel } from './SessionsPanel'
 import * as hooks from '../api/hooks'
 import type { GameSession, GameStatus } from '../types'
@@ -188,5 +189,15 @@ describe('SessionsPanel', () => {
     vi.mocked(hooks.useGameSessions).mockReturnValue({ data: undefined, isLoading: false, isError: true, error: new Error('down') } as any)
     render(<SessionsPanel selectedId={null} onSelect={onSelect} />)
     expect(screen.getByText('msg:down')).toBeInTheDocument()
+  })
+})
+
+describe('SessionsPanel notices', () => {
+  it('confirms a new session and says what to do next', async () => {
+    setup([])
+    render(<NotifyProvider><SessionsPanel selectedId={null} onSelect={onSelect} /></NotifyProvider>)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), 'Friday')
+    await userEvent.click(screen.getByRole('button', { name: 'New session' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Created Session new. Add players, then start it.')
   })
 })

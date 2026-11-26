@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { NotifyProvider } from './Notifier'
 import { PlayerDialog } from './PlayerDialog'
 import * as hooks from '../api/hooks'
 import type { Player } from '../types'
@@ -204,5 +205,28 @@ describe('PlayerDialog', () => {
     expect(onClose).not.toHaveBeenCalled()
     release()
     await waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+})
+
+describe('PlayerDialog notices', () => {
+  it('names what was saved', async () => {
+    const { unmount } = render(<NotifyProvider><PlayerDialog open player={null} onClose={onClose} /></NotifyProvider>)
+    await userEvent.type(screen.getByLabelText('Nick'), 'grace')
+    await userEvent.type(screen.getByLabelText('Agent prompt'), 'bid low')
+    await userEvent.click(screen.getByRole('button', { name: 'Add player' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Added grace')
+    unmount()
+
+    const second = render(<NotifyProvider><PlayerDialog open player={player} onClose={onClose} /></NotifyProvider>)
+    await userEvent.clear(screen.getByLabelText('Agent prompt'))
+    await userEvent.type(screen.getByLabelText('Agent prompt'), 'new prompt')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved ada with a new prompt version')
+    second.unmount()
+
+    render(<NotifyProvider><PlayerDialog open player={player} onClose={onClose} /></NotifyProvider>)
+    await userEvent.type(screen.getByLabelText('Nick'), '2')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved ada2')
   })
 })

@@ -3,8 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AdminPanel } from './AdminPanel'
+import { NotifyProvider } from './Notifier'
 import * as hooks from '../api/hooks'
 import type { GameSession, PromptSubmission } from '../types'
+
+/** Every finished action reports back through a notice. */
+const withNotice = expect.objectContaining({ onSuccess: expect.any(Function) })
 
 vi.mock('./GoogleFormSourcePanel', () => ({ GoogleFormSourcePanel: () => null }))
 
@@ -120,10 +124,10 @@ describe('AdminPanel', () => {
     expect(screen.getByText('1 pending')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Accept' }))
-    expect(mutate).toHaveBeenCalledWith({ id: '1', status: 'accepted' })
+    expect(mutate).toHaveBeenCalledWith({ id: '1', status: 'accepted' }, withNotice)
 
     await user.click(screen.getByRole('button', { name: 'Reject' }))
-    expect(mutate).toHaveBeenCalledWith({ id: '1', status: 'rejected' })
+    expect(mutate).toHaveBeenCalledWith({ id: '1', status: 'rejected' }, withNotice)
   })
 
   it('disables both verdicts while a status update is in flight', () => {
@@ -225,5 +229,23 @@ describe('AdminPanel', () => {
       rerender(<AdminPanel />)
       expect(screen.getByTestId('selected')).toHaveTextContent('s-new')
     })
+  })
+})
+
+type Opts = { onSuccess?: () => void }
+const succeed = (_: unknown, opts?: Opts) => opts?.onSuccess?.()
+
+describe('AdminPanel notices', () => {
+  it('confirms a verdict on a prompt', async () => {
+    setSessions([])
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    mockedUseUpdatePromptStatus.mockReturnValue({ mutate: vi.fn(succeed), isPending: false } as any)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    mockedUsePrompts.mockReturnValue({ data: [makePrompt()] } as any)
+    render(<NotifyProvider><AdminPanel /></NotifyProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'Accept' }))
+    expect(screen.getByRole('status')).toHaveTextContent("Accepted p1's prompt")
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    expect(screen.getByRole('status')).toHaveTextContent("Rejected p1's prompt")
   })
 })
