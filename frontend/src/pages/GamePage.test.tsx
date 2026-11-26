@@ -102,6 +102,35 @@ describe('GamePage', () => {
     expect(screen.getByRole('heading', { name: 'Golem Core' })).toBeInTheDocument()
   })
 
+  it('points to a game that went live while another one is on screen', async () => {
+    setup([finished, liveSession()], finishedBids)
+    renderWithProviders(<GamePage />, { route: '/?session=done' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Evening match is live now.')
+    expect(document.title).toBe('Replay: Last week · PromptAuction')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Watch live' }))
+    expect(screen.getByRole('heading', { name: 'Golem Core' })).toBeInTheDocument()
+    expect(screen.queryByText('Evening match is live now.')).not.toBeInTheDocument()
+    expect(document.title).toBe('Live: lot 2, Golem Core · PromptAuction')
+  })
+
+  it('names the tab after a paused game, or the page when there is none', () => {
+    setup([liveSession({ status: 'paused' })], liveBids)
+    const { unmount } = renderWithProviders(<GamePage />)
+    expect(document.title).toBe('Paused: Evening match · PromptAuction')
+    unmount()
+
+    setup([], [])
+    renderWithProviders(<GamePage />)
+    expect(document.title).toBe('Live game · PromptAuction')
+  })
+
+  it('titles a live lot it cannot find by number alone', () => {
+    setup([liveSession({ auction: { lot_number: 9, current_round: 1, highest_bid: 0, leader_ref: null, leader_name: null, void_rounds: 0 } })], liveBids)
+    renderWithProviders(<GamePage />)
+    expect(document.title).toBe('Live: lot 9 · PromptAuction')
+  })
+
   it('follows the running auction and polls the session bids', () => {
     setup([liveSession()], liveBids)
     renderWithProviders(<GamePage />)

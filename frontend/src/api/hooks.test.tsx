@@ -356,7 +356,7 @@ describe('player and roster hooks', () => {
 })
 
 describe('useGameSessions refetch interval', () => {
-  it('polls only while a session is running', async () => {
+  it('polls fast while a session is running and slowly otherwise', async () => {
     vi.mocked(apiClient.get).mockReset().mockResolvedValue({ data: [] })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const wrapper = ({ children }: { children: ReactNode }) => (
@@ -369,7 +369,7 @@ describe('useGameSessions refetch interval', () => {
     ) => number | false
     const q = (data: unknown) => ({ state: { data } })
     expect(interval(q([{ status: 'running' }]))).toBe(3000)
-    expect(interval(q([{ status: 'paused' }]))).toBe(false)
-    expect(interval(q(undefined))).toBe(false)
+    expect(interval(q([{ status: 'paused' }]))).toBe(15_000)
+    expect(interval(q(undefined))).toBe(15_000)
   })
 })

@@ -6,6 +6,7 @@ import { DataTable, type Column } from '../components/DataTable'
 import { Panel } from '../components/Panel'
 import { buildLeaderboard, type LeaderboardRow } from '../leaderboard'
 import { pluralize } from '../plural'
+import { usePageTitle } from '../usePageTitle'
 
 /** One finishing position per game, newest first; each opens that game with the agent followed. */
 function Finishes({ row }: { row: LeaderboardRow }) {
@@ -91,6 +92,7 @@ const columns: Column<LeaderboardRow & { position: number }>[] = [
 ]
 
 export function LeaderboardPage() {
+  usePageTitle('Leaderboard')
   const { data: sessions = [], isLoading, isError, error } = useGameSessions()
   const rows = buildLeaderboard(sessions).map((row, index) => ({ ...row, position: index + 1 }))
   const games = sessions.filter((s) => s.status === 'completed' && s.standings.length > 0).length

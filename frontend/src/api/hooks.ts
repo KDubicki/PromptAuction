@@ -124,6 +124,10 @@ export function useEntryForm() {
   })
 }
 
+/** A running game refreshes every 3 s; otherwise a slow check still notices a game being started elsewhere. */
+const LIVE_POLL_MS = 3000
+const IDLE_POLL_MS = 15_000
+
 export function useGameSessions() {
   return useQuery({
     queryKey: ['game-sessions'],
@@ -131,7 +135,7 @@ export function useGameSessions() {
       const { data } = await apiClient.get<GameSession[]>('/game-sessions')
       return data
     },
-    refetchInterval: (query) => (query.state.data?.some((s) => s.status === 'running') ? 3000 : false),
+    refetchInterval: (query) => (query.state.data?.some((s) => s.status === 'running') ? LIVE_POLL_MS : IDLE_POLL_MS),
   })
 }
 

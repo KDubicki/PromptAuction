@@ -4,6 +4,7 @@ import { Box, Button, Chip, Stack, TextField, Typography } from '@mui/material'
 import { Panel } from '../components/Panel'
 import { useEntryForm, usePrompts } from '../api/hooks'
 import type { PromptStatus } from '../types'
+import { usePageTitle } from '../usePageTitle'
 
 const GOOGLE_FORM_URL = import.meta.env.VITE_GOOGLE_FORM_URL as string | undefined
 
@@ -91,6 +92,7 @@ function PromptStatusChecker() {
 }
 
 export function SubmitPromptPage() {
+  usePageTitle('Submit a prompt')
   const { data: entryForm } = useEntryForm()
   const formUrl = GOOGLE_FORM_URL || (entryForm ? embedUrl(entryForm.responder_url) : undefined)
 

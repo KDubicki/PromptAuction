@@ -17,12 +17,24 @@ import { SessionStandings } from '../components/SessionStandings'
 import { latestCalls, pickSession, watchableSessions } from '../liveGame'
 import { agentDiary, bidsOfLot, callsUpTo, rosterBefore, roundStates } from '../replay'
 import type { GameSession, GameStatus, SessionBid } from '../types'
+import { usePageTitle } from '../usePageTitle'
 
 const STATUS_LABEL: Record<GameStatus, string> = {
   running: 'Live',
   paused: 'Paused',
   completed: 'Finished',
   pending: 'Not started',
+}
+
+/** What the browser tab says: the lot on the block while live, else which game is on screen. */
+function tabTitle(session: GameSession | null): string {
+  if (!session) return 'Live game'
+  if (session.status === 'running' && session.auction) {
+    const lot = session.lots.find((l) => l.number === session.auction?.lot_number)
+    return `Live: lot ${session.auction.lot_number}${lot ? `, ${lot.item}` : ''}`
+  }
+  if (session.status === 'completed') return `Replay: ${session.name}`
+  return `${STATUS_LABEL[session.status]}: ${session.name}`
 }
 
 /** Where arrow keys and Space already mean something, the page leaves them alone. */
@@ -303,6 +315,8 @@ export function GamePage() {
   const watchable = watchableSessions(sessions)
   const session = pickSession(sessions, params.get('session'))
   const { data: bids = [] } = useSessionBids(session?.id ?? null, undefined, session?.status === 'running')
+  const liveElsewhere = session && session.status !== 'running' ? watchable.find((s) => s.status === 'running') : undefined
+  usePageTitle(tabTitle(session))
 
   const setParam = (key: 'lot' | 'agent', value: string | null) =>
     setParams(
@@ -360,6 +374,19 @@ export function GamePage() {
           </Stack>
         )}
       </Stack>
+
+      {liveElsewhere && (
+        <Alert
+          severity="info"
+          action={
+            <Button color="inherit" size="small" onClick={() => setParams({ session: liveElsewhere.id })}>
+              Watch live
+            </Button>
+          }
+        >
+          {liveElsewhere.name} is live now.
+        </Alert>
+      )}
 
       {isError && session && (
         <Alert severity="warning">

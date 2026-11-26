@@ -1,7 +1,9 @@
 import { Button, Stack, Typography } from '@mui/material'
 import { Link } from 'react-router-dom'
+import { usePageTitle } from '../usePageTitle'
 
 export function NotFoundPage() {
+  usePageTitle('Not found')
   return (
     <Stack spacing={2.5} sx={{ alignItems: 'flex-start', maxWidth: '48ch', py: { xs: 6, sm: 10 } }}>
       <Typography variant="overline" data-figure sx={{ color: 'text.disabled' }}>
