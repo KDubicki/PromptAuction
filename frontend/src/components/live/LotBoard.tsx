@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import type React from 'react'
-import { Box, Stack, Typography } from '@mui/material'
+import { Box, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 
 import { Panel } from '../Panel'
 import type { Lot } from '../../types'
@@ -36,13 +37,58 @@ function Result({ lot, current }: { lot: Lot; current: boolean }) {
   )
 }
 
-/** Every lot of the session and how it went. */
+type Filter = 'all' | 'required' | 'sold' | 'unsold'
+
+const FILTERS: { value: Filter; label: string; keep: (lot: Lot) => boolean }[] = [
+  { value: 'all', label: 'All', keep: () => true },
+  { value: 'required', label: 'Required', keep: (lot) => lot.required },
+  { value: 'sold', label: 'Sold', keep: (lot) => lot.status === 'sold' },
+  { value: 'unsold', label: 'Unsold', keep: (lot) => lot.status === 'unsold' },
+]
+
+/** Below this many lots the whole board fits at a glance and filters would only add noise. */
+const FILTER_FROM = 10
+
+/** Every lot of the session and how it went; a long board can be narrowed down. */
 export function LotBoard({ lots, currentNumber, selectedNumber, onSelect }: Props) {
+  const [filter, setFilter] = useState<Filter>('all')
   const settled = lots.filter((lot) => lot.status !== 'pending').length
+  const keep = FILTERS.find((f) => f.value === filter)?.keep ?? (() => true)
+  const shown = lots.filter(keep)
+
   return (
     <Panel title="Lots" slug={`${settled} of ${lots.length} settled`} flush>
-      <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, maxHeight: 440, overflowY: 'auto' }}>
-        {lots.map((lot) => {
+      {lots.length >= FILTER_FROM && (
+        <Box sx={{ px: { xs: 2, sm: 2.5 }, py: 1.25, borderBottom: 1, borderColor: 'divider' }}>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={filter}
+            onChange={(_, next: Filter | null) => next && setFilter(next)}
+            aria-label="Show lots"
+            sx={{ flexWrap: 'wrap', '& .MuiToggleButton-root': { py: 0.25, px: 1.25, textTransform: 'none', gap: 0.75 } }}
+          >
+            {FILTERS.map((f) => {
+              const count = lots.filter(f.keep).length
+              return (
+                <ToggleButton key={f.value} value={f.value} aria-label={`${f.label}, ${count}`}>
+                  {f.label}
+                  <Box component="span" data-figure sx={{ typography: 'caption', color: 'text.secondary' }}>
+                    {count}
+                  </Box>
+                </ToggleButton>
+              )
+            })}
+          </ToggleButtonGroup>
+        </Box>
+      )}
+      {shown.length === 0 && (
+        <Typography variant="body2" sx={{ color: 'text.secondary', px: { xs: 2, sm: 2.5 }, py: 2 }}>
+          No lots match this filter yet.
+        </Typography>
+      )}
+      <Box component="ol" aria-label="Lots" sx={{ listStyle: 'none', m: 0, p: 0, maxHeight: 440, overflowY: 'auto' }}>
+        {shown.map((lot) => {
           const current = lot.number === currentNumber && lot.status === 'pending'
           const selectable = onSelect !== undefined && (lot.status !== 'pending' || current)
           const selected = lot.number === selectedNumber

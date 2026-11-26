@@ -203,6 +203,49 @@ describe('LotBoard', () => {
   })
 })
 
+describe('LotBoard filters', () => {
+  const many = Array.from({ length: 12 }, (_, i) =>
+    lot({
+      number: i + 1,
+      item: `Item ${i + 1}`,
+      required: i % 2 === 0,
+      status: i < 4 ? 'sold' : i < 6 ? 'unsold' : 'pending',
+      sold_to_name: i < 4 ? 'Kestrel' : null,
+      price: i < 4 ? 10 : null,
+    }),
+  )
+
+  it('narrows a long board to required, sold or unsold lots, with counts', async () => {
+    render(<LotBoard currentNumber={7} lots={many} />)
+    const filters = screen.getByRole('group', { name: 'Show lots' })
+    const board = () => within(screen.getByRole('list', { name: 'Lots' })).queryAllByRole('listitem')
+    expect(board()).toHaveLength(12)
+    expect(within(filters).getByRole('button', { name: 'All, 12' })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(within(filters).getByRole('button', { name: 'Sold, 4' }))
+    expect(board()).toHaveLength(4)
+    await userEvent.click(within(filters).getByRole('button', { name: 'Unsold, 2' }))
+    expect(board().map((li) => li.textContent)).toEqual([expect.stringContaining('Item 5'), expect.stringContaining('Item 6')])
+    await userEvent.click(within(filters).getByRole('button', { name: 'Required, 6' }))
+    expect(board()).toHaveLength(6)
+
+    // Pressing the active filter again keeps it rather than clearing the board.
+    await userEvent.click(within(filters).getByRole('button', { name: 'Required, 6' }))
+    expect(board()).toHaveLength(6)
+  })
+
+  it('says when a filter matches nothing', async () => {
+    render(<LotBoard currentNumber={1} lots={many.map((l) => ({ ...l, status: 'pending' as const }))} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Sold, 0' }))
+    expect(screen.getByText('No lots match this filter yet.')).toBeInTheDocument()
+  })
+
+  it('leaves a short board unfiltered', () => {
+    render(<LotBoard currentNumber={1} lots={many.slice(0, 9)} />)
+    expect(screen.queryByRole('group', { name: 'Show lots' })).not.toBeInTheDocument()
+  })
+})
+
 describe('WinnerStage', () => {
   it('crowns the winner with their figures', () => {
     render(<WinnerStage session={liveSession({ status: 'completed', auction: null })} />)
