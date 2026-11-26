@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
-import { Alert, Box, Button, Card, Grid, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Card, Grid, MenuItem, Skeleton, Stack, TextField, Typography } from '@mui/material'
 
-import { useGameSessions, useSessionBids } from '../api/hooks'
+import { apiErrorMessage, useGameSessions, useSessionBids } from '../api/hooks'
 import { AgentDiary } from '../components/live/AgentDiary'
 import { AgentInspector } from '../components/live/AgentInspector'
 import { AgentSeats } from '../components/live/AgentSeats'
@@ -46,6 +46,46 @@ function EmptyRoom() {
         </Typography>
         <Button component={RouterLink} to="/admin" variant="contained">
           Open Admin
+        </Button>
+      </Stack>
+    </Card>
+  )
+}
+
+/** The shape of the room while the sessions load, so the page does not jump or claim there is nothing to watch. */
+function RoomSkeleton() {
+  return (
+    <Stack spacing={3} aria-busy="true" aria-label="Loading the auction">
+      <Card sx={{ p: 2.5 }}>
+        <Stack direction="row" sx={{ gap: '6px', overflow: 'hidden' }}>
+          {Array.from({ length: 14 }, (_, i) => (
+            <Skeleton key={i} variant="rounded" width={56} height={92} sx={{ flexShrink: 0 }} />
+          ))}
+        </Stack>
+      </Card>
+      <Card sx={{ px: { xs: 2, sm: 4 }, py: { xs: 2.5, sm: 3.5 } }}>
+        <Skeleton width={140} />
+        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-end', mt: 3, gap: 4 }}>
+          <Skeleton variant="text" sx={{ fontSize: '4rem', width: '55%' }} />
+          <Skeleton variant="text" sx={{ fontSize: '4rem', width: 120 }} />
+        </Stack>
+      </Card>
+    </Stack>
+  )
+}
+
+function RoomUnreachable({ message, retrying, onRetry }: { message: string; retrying: boolean; onRetry: () => void }) {
+  return (
+    <Card sx={{ px: { xs: 2, sm: 4 }, py: { xs: 4, sm: 6 } }}>
+      <Stack spacing={2} sx={{ alignItems: 'flex-start', maxWidth: 560 }}>
+        <Typography variant="h4" component="h2">
+          Can't load the auction
+        </Typography>
+        <Typography sx={{ color: 'text.secondary' }}>
+          {message} Check that the backend is running, then try again.
+        </Typography>
+        <Button variant="outlined" onClick={onRetry} disabled={retrying}>
+          {retrying ? 'Retrying…' : 'Try again'}
         </Button>
       </Stack>
     </Card>
@@ -259,7 +299,7 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
 
 export function GamePage() {
   const [params, setParams] = useSearchParams()
-  const { data: sessions = [] } = useGameSessions()
+  const { data: sessions = [], isLoading, isError, error, isFetching, refetch } = useGameSessions()
   const watchable = watchableSessions(sessions)
   const session = pickSession(sessions, params.get('session'))
   const { data: bids = [] } = useSessionBids(session?.id ?? null, undefined, session?.status === 'running')
@@ -321,7 +361,17 @@ export function GamePage() {
         )}
       </Stack>
 
-      {!session ? (
+      {isError && session && (
+        <Alert severity="warning">
+          Lost contact with the server, so this view may be out of date. It keeps retrying on its own.
+        </Alert>
+      )}
+
+      {isLoading ? (
+        <RoomSkeleton />
+      ) : isError && !session ? (
+        <RoomUnreachable message={apiErrorMessage(error)} retrying={isFetching} onRetry={() => void refetch()} />
+      ) : !session ? (
         <EmptyRoom />
       ) : (
         <>

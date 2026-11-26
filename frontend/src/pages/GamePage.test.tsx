@@ -8,7 +8,8 @@ import { renderWithProviders } from '../test/test-utils'
 import { bid, liveSession, lot } from '../test/liveFixtures'
 import type { GameSession, SessionBid } from '../types'
 
-vi.mock('../api/hooks', () => ({
+vi.mock('../api/hooks', async (importOriginal) => ({
+  apiErrorMessage: (await importOriginal<typeof import('../api/hooks')>()).apiErrorMessage,
   useGameSessions: vi.fn(),
   useSessionBids: vi.fn(),
 }))
@@ -61,6 +62,44 @@ describe('GamePage', () => {
     expect(screen.getByRole('heading', { name: 'No auction to watch yet' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Admin' })).toHaveAttribute('href', '/admin')
     expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument()
+  })
+
+  it('shows the shape of the room while sessions load, not an empty room', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(hooks.useGameSessions).mockReturnValue({ data: undefined, isLoading: true } as any)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(hooks.useSessionBids).mockReturnValue({ data: [] } as any)
+    renderWithProviders(<GamePage />)
+    expect(screen.getByLabelText('Loading the auction')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByRole('heading', { name: 'No auction to watch yet' })).not.toBeInTheDocument()
+  })
+
+  it('says the server cannot be reached and retries on request', async () => {
+    const refetch = vi.fn()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(hooks.useGameSessions).mockReturnValue({ data: undefined, isError: true, error: new Error('x'), isFetching: false, refetch } as any)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(hooks.useSessionBids).mockReturnValue({ data: [] } as any)
+    const { rerender } = renderWithProviders(<GamePage />)
+    expect(screen.getByRole('heading', { name: "Can't load the auction" })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No auction to watch yet' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalled()
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(hooks.useGameSessions).mockReturnValue({ data: undefined, isError: true, error: new Error('x'), isFetching: true, refetch } as any)
+    rerender(<GamePage />)
+    expect(screen.getByRole('button', { name: 'Retrying…' })).toBeDisabled()
+  })
+
+  it('keeps showing the last known auction when a refresh fails', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(hooks.useGameSessions).mockReturnValue({ data: [liveSession()], isError: true, error: new Error('x') } as any)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(hooks.useSessionBids).mockReturnValue({ data: liveBids } as any)
+    renderWithProviders(<GamePage />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Lost contact with the server')
+    expect(screen.getByRole('heading', { name: 'Golem Core' })).toBeInTheDocument()
   })
 
   it('follows the running auction and polls the session bids', () => {
