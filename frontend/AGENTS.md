@@ -50,6 +50,7 @@ frontend/src/
 ├── liveGame.ts                 # Session picking, call descriptions for the live view
 ├── replay.ts                   # Round states, roster at a lot, agent diary for replays
 ├── agentView.ts                # Rebuilds the exact state/message an agent got (mirrors backend build_state)
+├── leaderboard.ts              # Ranks agents across finished sessions (wins, win rate, avg finish)
 ├── motion.ts                   # Shared keyframes and useCountUp (respects reduced motion)
 ├── api/
 │   ├── client.ts               # Axios instance configuration
@@ -64,7 +65,7 @@ frontend/src/
 └── components/
     ├── Panel.tsx                # Shared surface: title, mono slug, action
     ├── Figure.tsx               # Labelled mono figure
-    ├── DataTable.tsx            # Table that stacks into cards below `sm`
+    ├── DataTable.tsx            # Table that stacks into cards below `sm`; columns with `sortValue` sort on click
     ├── LiveIndicator.tsx        # Engine heartbeat (live while any session runs)
     ├── live/                    # Live game page: Rostrum (live lot + sold stamp), ReplayStage (round chart + playback),
     │                            #   LotStrip (lot navigator), AgentSeats (follow an agent), AgentDiary (one agent's calls
@@ -203,7 +204,6 @@ In docker-compose the frontend is accessible on port **5173** (mapping 5173:80).
 ## Pending Work
 
 1. **WebSocket integration** — live updates from game engine (replace polling)
-2. **Real data** — the Leaderboard page is still a hardcoded mock
 3. **Authentication** — protect Admin Panel
 4. **SPA fallback** — nginx 404s on deep links (`/admin` etc.); the image needs
    `try_files $uri $uri/ /index.html;`

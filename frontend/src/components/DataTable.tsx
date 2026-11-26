@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Box,
   Stack,
@@ -7,10 +7,13 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  TableSortLabel,
   Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material'
+
+type Direction = 'asc' | 'desc'
 
 export interface Column<T> {
   key: string
@@ -19,6 +22,10 @@ export interface Column<T> {
   /** Renders as mono tabular figures — use for anything numeric. */
   figure?: boolean
   render: (row: T) => ReactNode
+  /** Makes the header sortable by this value. */
+  sortValue?: (row: T) => number | string
+  /** Direction of the first click: high-first suits counts, low-first suits ranks. Defaults to `desc`. */
+  sortFirst?: Direction
 }
 
 interface Props<T> {
@@ -32,9 +39,30 @@ interface Props<T> {
  * A table that becomes a stack of labelled cards below `sm`. Horizontal
  * scrolling hides data on a phone; stacking keeps every field readable.
  */
-export function DataTable<T>({ columns, rows, rowKey, emptyMessage = 'No records yet.' }: Props<T>) {
+export function DataTable<T>({ columns, rows: given, rowKey, emptyMessage = 'No records yet.' }: Props<T>) {
   const theme = useTheme()
   const stacked = useMediaQuery(theme.breakpoints.down('sm'))
+  const [sort, setSort] = useState<{ key: string; dir: Direction } | null>(null)
+
+  const sortValue = columns.find((c) => c.key === sort?.key)?.sortValue
+  const rows =
+    sort && sortValue
+      ? [...given].sort((a, b) => {
+          const x = sortValue(a)
+          const y = sortValue(b)
+          const order = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
+          return sort.dir === 'asc' ? order : -order
+        })
+      : given
+
+  const toggleSort = (column: Column<T>) => {
+    const first = column.sortFirst ?? 'desc'
+    setSort((current) =>
+      current?.key === column.key
+        ? { key: column.key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
+        : { key: column.key, dir: first },
+    )
+  }
 
   if (rows.length === 0) {
     return (
@@ -92,11 +120,28 @@ export function DataTable<T>({ columns, rows, rowKey, emptyMessage = 'No records
       <Table size="small">
         <TableHead>
           <TableRow>
-            {columns.map((column) => (
-              <TableCell key={column.key} align={column.align ?? 'left'}>
-                {column.header}
-              </TableCell>
-            ))}
+            {columns.map((column) => {
+              const active = sort?.key === column.key
+              return (
+                <TableCell
+                  key={column.key}
+                  align={column.align ?? 'left'}
+                  aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                >
+                  {column.sortValue ? (
+                    <TableSortLabel
+                      active={active}
+                      direction={active ? sort.dir : (column.sortFirst ?? 'desc')}
+                      onClick={() => toggleSort(column)}
+                    >
+                      {column.header}
+                    </TableSortLabel>
+                  ) : (
+                    column.header
+                  )}
+                </TableCell>
+              )
+            })}
           </TableRow>
         </TableHead>
         <TableBody>

@@ -1,51 +1,100 @@
-import { Box, Stack, Typography } from '@mui/material'
+import { Link as RouterLink } from 'react-router-dom'
+import { Alert, Box, Stack, Typography } from '@mui/material'
 
+import { apiErrorMessage, useGameSessions } from '../api/hooks'
 import { DataTable, type Column } from '../components/DataTable'
 import { Panel } from '../components/Panel'
+import { buildLeaderboard, type LeaderboardRow } from '../leaderboard'
+import { pluralize } from '../plural'
 
-interface Standing {
-  rank: number
-  player: string
-  wins: number
-  winRate: number
-  elo: number
+/** One finishing position per game, newest first; each opens that game with the agent followed. */
+function Finishes({ row }: { row: LeaderboardRow }) {
+  return (
+    <Stack component="ol" direction="row" sx={{ listStyle: 'none', m: 0, p: 0, gap: 0.5, justifyContent: 'flex-end' }}>
+      {row.finishes.map((finish) => {
+        const won = finish.rank === 1
+        return (
+          <Box component="li" key={finish.sessionId}>
+            <Box
+              component={RouterLink}
+              to={`/?session=${encodeURIComponent(finish.sessionId)}&agent=${encodeURIComponent(row.playerRef)}`}
+              aria-label={`${finish.sessionName}: ${row.name} finished ${finish.rank} of ${finish.field}`}
+              title={`${finish.sessionName}: finished ${finish.rank} of ${finish.field}`}
+              data-figure
+              sx={{
+                display: 'inline-grid',
+                placeItems: 'center',
+                minWidth: 26,
+                height: 26,
+                px: 0.5,
+                borderRadius: 1,
+                fontFamily: (t) => t.typography.caption.fontFamily,
+                fontSize: '0.75rem',
+                fontWeight: won ? 600 : 400,
+                textDecoration: 'none',
+                // Brass marks a win and nothing else.
+                color: won ? 'primary.contrastText' : 'text.secondary',
+                bgcolor: won ? 'primary.main' : 'transparent',
+                border: 1,
+                borderColor: won ? 'primary.main' : 'divider',
+                transition: 'border-color 150ms ease, color 150ms ease',
+                '&:hover': { borderColor: won ? 'primary.main' : 'text.secondary', color: won ? undefined : 'text.primary' },
+              }}
+            >
+              {finish.rank}
+            </Box>
+          </Box>
+        )
+      })}
+    </Stack>
+  )
 }
 
-const mockLeaderboard: Standing[] = [
-  { rank: 1, player: 'Aurelia', wins: 12, winRate: 67, elo: 1450 },
-  { rank: 2, player: 'Kestrel', wins: 8, winRate: 50, elo: 1320 },
-  { rank: 3, player: 'Morrow', wins: 5, winRate: 33, elo: 1180 },
-]
-
-const columns: Column<Standing>[] = [
+const columns: Column<LeaderboardRow & { position: number }>[] = [
   {
-    key: 'rank',
+    key: 'position',
     header: 'Rank',
     figure: true,
-    // Brass marks the leader and nothing else.
+    sortValue: (row) => row.position,
+    sortFirst: 'asc',
     render: (row) => (
       <Typography
         component="span"
         variant="caption"
-        sx={{ color: row.rank === 1 ? 'primary.main' : 'text.secondary', fontWeight: 500 }}
+        sx={{ color: row.position === 1 ? 'primary.main' : 'text.secondary', fontWeight: 500 }}
       >
-        {String(row.rank).padStart(2, '0')}
+        {String(row.position).padStart(2, '0')}
       </Typography>
     ),
   },
-  { key: 'player', header: 'Agent', render: (row) => row.player },
-  { key: 'wins', header: 'Wins', align: 'right', figure: true, render: (row) => row.wins },
+  { key: 'name', header: 'Agent', sortValue: (row) => row.name, sortFirst: 'asc', render: (row) => row.name },
+  { key: 'games', header: 'Games', align: 'right', figure: true, sortValue: (row) => row.games, render: (row) => row.games },
+  { key: 'wins', header: 'Wins', align: 'right', figure: true, sortValue: (row) => row.wins, render: (row) => row.wins },
   {
     key: 'winRate',
     header: 'Win rate',
     align: 'right',
     figure: true,
+    sortValue: (row) => row.winRate,
     render: (row) => `${row.winRate}%`,
   },
-  { key: 'elo', header: 'Elo', align: 'right', figure: true, render: (row) => row.elo },
+  {
+    key: 'avgFinish',
+    header: 'Avg finish',
+    align: 'right',
+    figure: true,
+    sortValue: (row) => row.avgFinish,
+    sortFirst: 'asc',
+    render: (row) => row.avgFinish.toFixed(1),
+  },
+  { key: 'finishes', header: 'Finishes, newest first', align: 'right', render: (row) => <Finishes row={row} /> },
 ]
 
 export function LeaderboardPage() {
+  const { data: sessions = [], isLoading, isError, error } = useGameSessions()
+  const rows = buildLeaderboard(sessions).map((row, index) => ({ ...row, position: index + 1 }))
+  const games = sessions.filter((s) => s.status === 'completed' && s.standings.length > 0).length
+
   return (
     <Stack spacing={3}>
       <Stack spacing={1}>
@@ -53,19 +102,20 @@ export function LeaderboardPage() {
           Leaderboard
         </Typography>
         <Typography sx={{ color: 'text.secondary', maxWidth: '60ch' }}>
-          Standings across every completed round. Elo weights wins by the strength of the agents
-          that were outbid.
+          Every finished game counts. Agents rank by games won, then win rate, then average finish. Open a finish
+          to replay that game following the agent.
         </Typography>
       </Stack>
 
-      {/* Five short columns read as one row only when the table is not stretched edge to edge. */}
-      <Box sx={{ maxWidth: 880 }}>
-        <Panel title="Standings" slug={`${mockLeaderboard.length} agents`} flush>
+      {isError && <Alert severity="error">{apiErrorMessage(error)}</Alert>}
+
+      <Box sx={{ maxWidth: 1040 }}>
+        <Panel title="Standings" slug={pluralize(games, 'finished game')} flush>
           <DataTable
             columns={columns}
-            rows={mockLeaderboard}
-            rowKey={(row) => String(row.rank)}
-            emptyMessage="No rounds have completed yet."
+            rows={rows}
+            rowKey={(row) => row.playerRef}
+            emptyMessage={isLoading ? 'Loading games…' : 'No finished games yet. Standings appear once a session completes.'}
           />
         </Panel>
       </Box>
