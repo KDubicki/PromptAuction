@@ -1,23 +1,17 @@
 import { useState } from 'react'
+import { Link as RouterLink } from 'react-router-dom'
 import { Alert, Box, Button, ButtonBase, Stack, TextField, Typography } from '@mui/material'
 
 import { Panel } from './Panel'
 import { SessionSettingsFields } from './SessionSettingsFields'
+import { SessionStatus } from './SessionStatus'
 import { DEFAULT_SETTINGS, parseDraft, toDraft } from './sessionSettings'
 import { apiErrorMessage, useCreateGameSession, useGameSessions } from '../api/hooks'
 import { pluralize } from '../plural'
-import type { GameStatus } from '../types'
 
 interface Props {
   selectedId: string | null
   onSelect: (id: string) => void
-}
-
-const statusLabels: Record<GameStatus, string> = {
-  pending: 'Waiting to start',
-  running: 'Running',
-  paused: 'Paused',
-  completed: 'Completed',
 }
 
 export function SessionsPanel({ selectedId, onSelect }: Props) {
@@ -79,7 +73,14 @@ export function SessionsPanel({ selectedId, onSelect }: Props) {
           <Box
             component="li"
             key={session.id}
-            sx={{ borderBottom: 1, borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              borderBottom: 1,
+              borderColor: 'divider',
+              '&:last-of-type': { borderBottom: 0 },
+              bgcolor: session.id === selectedId ? 'action.selected' : 'transparent',
+            }}
           >
             <ButtonBase
               onClick={() => onSelect(session.id)}
@@ -92,20 +93,28 @@ export function SessionsPanel({ selectedId, onSelect }: Props) {
                 px: { xs: 2, sm: 2.5 },
                 py: 1.5,
                 alignItems: 'center',
-                bgcolor: session.id === selectedId ? 'action.selected' : 'transparent',
                 '&:hover': { bgcolor: 'action.hover' },
               }}
             >
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{session.name}</Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  {statusLabels[session.status]}
-                </Typography>
+                <SessionStatus status={session.status} />
               </Box>
               <Typography variant="caption" data-figure sx={{ color: 'text.secondary', flexShrink: 0 }}>
                 {pluralize(session.roster.length, 'player')}
               </Typography>
             </ButtonBase>
+            {session.lots.length > 0 && (
+              <Button
+                component={RouterLink}
+                to={`/?session=${encodeURIComponent(session.id)}`}
+                size="small"
+                aria-label={`${session.status === 'completed' ? 'Replay' : 'Watch'} ${session.name}`}
+                sx={{ flexShrink: 0, mr: { xs: 1, sm: 1.5 } }}
+              >
+                {session.status === 'completed' ? 'Replay' : 'Watch'}
+              </Button>
+            )}
           </Box>
         ))}
       </Box>

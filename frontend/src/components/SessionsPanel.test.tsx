@@ -1,4 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { render as rtlRender, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -41,12 +43,28 @@ function setup(sessions: GameSession[], createState = {}) {
   vi.mocked(hooks.useCreateGameSession).mockReturnValue({ mutateAsync, isPending: false, isError: false, ...createState } as any)
 }
 
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter })
+
 beforeEach(() => {
   vi.clearAllMocks()
   mutateAsync.mockResolvedValue(make('new', 'pending'))
 })
 
 describe('SessionsPanel', () => {
+  it('marks each status with a dot and links started sessions to the live view', () => {
+    const started = { ...make('2', 'running', 1), lots: [{ number: 1, item: 'Orb', quality: 1, required: true, status: 'pending' as const, sold_to: null, sold_to_name: null, price: null, sold_in_round: null }] }
+    const finished = { ...started, id: '4', name: 'Session 4', status: 'completed' as const }
+    setup([make('1', 'pending', 2), started, make('3', 'paused'), finished])
+    render(<SessionsPanel selectedId={null} onSelect={onSelect} />)
+
+    expect(document.querySelectorAll('[data-status]')).toHaveLength(4)
+    expect(document.querySelector('[data-status="running"]')).toHaveTextContent('Running')
+    expect(screen.getByRole('link', { name: 'Watch Session 2' })).toHaveAttribute('href', '/?session=2')
+    expect(screen.getByRole('link', { name: 'Replay Session 4' })).toHaveAttribute('href', '/?session=4')
+    expect(screen.queryByRole('link', { name: /Session 1/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Session 3/ })).not.toBeInTheDocument()
+  })
+
   it('shows status labels and player counts', () => {
     setup([make('1', 'pending', 2), make('2', 'running', 1), make('3', 'paused'), make('4', 'completed')])
     render(<SessionsPanel selectedId={null} onSelect={onSelect} />)
