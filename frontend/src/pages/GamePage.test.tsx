@@ -123,7 +123,7 @@ describe('GamePage', () => {
     expect(screen.getByRole('listitem', { name: 'Aurelia, leading' })).toHaveTextContent('Opening.')
     expect(screen.queryByText('Mine.')).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Follow Aurelia' }))
+    await userEvent.click(within(screen.getByRole('list', { name: 'Agents' })).getByRole('button', { name: 'Follow Aurelia' }))
     const diary = screen.getByRole('heading', { name: 'Aurelia, lot by lot' }).closest('.MuiCard-root') as HTMLElement
     expect(within(diary).getByText('Bought for 100')).toBeInTheDocument()
     expect(within(diary).getByText('Lost to Kestrel at 40')).toBeInTheDocument()
@@ -133,11 +133,24 @@ describe('GamePage', () => {
     expect(screen.getByText('Replay, lot 2 of 3')).toBeInTheDocument()
     expect(screen.getByRole('listitem', { name: 'Aurelia, leading' })).toHaveTextContent('Golem!')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Stop following Aurelia' }))
+    await userEvent.click(within(screen.getByRole('list', { name: 'Agents' })).getByRole('button', { name: 'Stop following Aurelia' }))
     expect(screen.queryByRole('heading', { name: 'Aurelia, lot by lot' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /^Lot 3,/ }))
     expect(screen.getByRole('status')).toHaveTextContent('Unsold, nobody bid')
+  })
+
+  it('follows an agent from its name in the standings', async () => {
+    setup([finished], finishedBids)
+    renderWithProviders(<GamePage />, { route: '/?lot=1' })
+    const standings = screen.getByRole('heading', { name: 'Standings' }).closest('.MuiCard-root') as HTMLElement
+
+    await userEvent.click(within(standings).getByRole('button', { name: 'Follow Kestrel' }))
+    expect(screen.getByRole('heading', { name: 'Kestrel, lot by lot' })).toBeInTheDocument()
+    expect(within(standings).getByRole('row', { name: /Kestrel/ })).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.click(within(standings).getByRole('button', { name: 'Stop following Kestrel' }))
+    expect(screen.queryByRole('heading', { name: 'Kestrel, lot by lot' })).not.toBeInTheDocument()
   })
 
   it("opens the agent's view of a call and steps through its answers", async () => {

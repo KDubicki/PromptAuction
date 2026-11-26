@@ -33,13 +33,15 @@ interface Props<T> {
   rows: T[]
   rowKey: (row: T, index: number) => string
   emptyMessage?: string
+  /** Key of the row to mark as selected. */
+  selectedKey?: string | null
 }
 
 /**
  * A table that becomes a stack of labelled cards below `sm`. Horizontal
  * scrolling hides data on a phone; stacking keeps every field readable.
  */
-export function DataTable<T>({ columns, rows: given, rowKey, emptyMessage = 'No records yet.' }: Props<T>) {
+export function DataTable<T>({ columns, rows: given, rowKey, emptyMessage = 'No records yet.', selectedKey = null }: Props<T>) {
   const theme = useTheme()
   const stacked = useMediaQuery(theme.breakpoints.down('sm'))
   const [sort, setSort] = useState<{ key: string; dir: Direction } | null>(null)
@@ -80,9 +82,11 @@ export function DataTable<T>({ columns, rows: given, rowKey, emptyMessage = 'No 
             key={rowKey(row, index)}
             component="li"
             spacing={1}
+            aria-selected={selectedKey !== null ? rowKey(row, index) === selectedKey : undefined}
             sx={{
               px: 2,
               py: 1.75,
+              bgcolor: selectedKey !== null && rowKey(row, index) === selectedKey ? 'action.selected' : undefined,
               borderBottom: index < rows.length - 1 ? 1 : 0,
               borderColor: 'divider',
             }}
@@ -146,7 +150,12 @@ export function DataTable<T>({ columns, rows: given, rowKey, emptyMessage = 'No 
         </TableHead>
         <TableBody>
           {rows.map((row, index) => (
-            <TableRow key={rowKey(row, index)} hover>
+            <TableRow
+              key={rowKey(row, index)}
+              hover
+              selected={selectedKey !== null && rowKey(row, index) === selectedKey}
+              aria-selected={selectedKey !== null ? rowKey(row, index) === selectedKey : undefined}
+            >
               {columns.map((column) => (
                 <TableCell
                   key={column.key}

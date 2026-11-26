@@ -62,6 +62,19 @@ describe('DataTable', () => {
     expect(within(items[0]).getByText('31')).toBeInTheDocument()
   })
 
+  it('marks the selected row, as a table or as cards', () => {
+    const { unmount } = render(<DataTable columns={columns} rows={rows} rowKey={(row) => row.player} selectedKey="p2" />)
+    expect(screen.getByRole('row', { name: /p2/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('row', { name: /p1/ })).toHaveAttribute('aria-selected', 'false')
+    unmount()
+
+    stubNarrowViewport(true)
+    render(<DataTable columns={columns} rows={rows} rowKey={(row) => row.player} selectedKey="p2" />)
+    const items = screen.getAllByRole('listitem')
+    expect(items[1]).toHaveAttribute('aria-selected', 'true')
+    expect(items[0]).toHaveAttribute('aria-selected', 'false')
+  })
+
   it('shows the empty message when there are no rows', () => {
     render(
       <DataTable

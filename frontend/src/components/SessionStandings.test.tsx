@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 
 import { SessionStandings } from './SessionStandings'
 import type { GameSession } from '../types'
@@ -30,5 +31,22 @@ describe('SessionStandings', () => {
     const first = getComputedStyle(screen.getByText('1')).color
     const second = getComputedStyle(screen.getByText('2', { selector: 'span' })).color
     expect(first).not.toBe(second)
+  })
+
+  it('keeps names as plain text unless the page can follow agents', () => {
+    render(<SessionStandings session={session} />)
+    expect(screen.queryByRole('button', { name: /Follow/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Aurelia/ })).not.toHaveAttribute('aria-selected')
+  })
+
+  it('follows an agent from its name and marks the followed row', async () => {
+    const onFollow = vi.fn()
+    render(<SessionStandings session={session} followedRef="b" onFollow={onFollow} />)
+    expect(screen.getByRole('row', { name: /Bram/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('row', { name: /Aurelia/ })).toHaveAttribute('aria-selected', 'false')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Follow Aurelia' }))
+    expect(onFollow).toHaveBeenCalledWith('a')
+    expect(screen.getByRole('button', { name: 'Stop following Bram' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

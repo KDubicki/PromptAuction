@@ -79,6 +79,7 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
   const round = scrub?.key === key ? Math.min(scrub.round, states.length) : states.length
 
   const followed = session.roster.find((entry) => entry.player_ref === agentParam) ?? null
+  const toggleFollow = (ref: string) => setParam('agent', ref === followed?.player_ref ? null : ref)
 
   const nextClosedLot = (n: number) =>
     session.lots.find((l) => l.number > n && l.status !== 'pending' && l.number !== liveNumber)?.number ?? null
@@ -207,7 +208,7 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
           leaderRef={seats.leaderRef}
           followedRef={followed?.player_ref ?? null}
           waiting={isLiveView && session.status === 'running'}
-          onFollow={(ref) => setParam('agent', ref === followed?.player_ref ? null : ref)}
+          onFollow={toggleFollow}
           onInspect={inspect}
         />
       </Stack>
@@ -234,7 +235,11 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
         </Grid>
         <Grid size={{ xs: 12, md: 5 }}>
           <Stack spacing={{ xs: 2, sm: 3 }}>
-            <SessionStandings session={session} />
+            <SessionStandings
+              session={session}
+              followedRef={followed?.player_ref ?? null}
+              onFollow={toggleFollow}
+            />
             <LotBoard lots={session.lots} currentNumber={liveNumber} selectedNumber={viewNumber} onSelect={selectLot} />
           </Stack>
         </Grid>
