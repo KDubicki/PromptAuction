@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -121,8 +121,10 @@ describe('SubmitPromptPage', () => {
     expect(await screen.findByText('Bid low.')).toBeInTheDocument()
     expect(screen.getByText('Bid high.')).toBeInTheDocument()
     expect(screen.queryByText('Other.')).not.toBeInTheDocument()
-    expect(screen.getByText('accepted')).toBeInTheDocument()
-    expect(screen.getByText('rejected')).toBeInTheDocument()
+    expect(screen.getByText('Accepted')).toBeInTheDocument()
+    expect(screen.getByText('In play from the next session that starts.')).toBeInTheDocument()
+    expect(screen.getByText('Not accepted')).toBeInTheDocument()
+    expect(screen.getByText('Send a new version through the form.')).toBeInTheDocument()
   })
 
   it('re-runs the search when Enter is pressed in the input', async () => {
@@ -134,6 +136,40 @@ describe('SubmitPromptPage', () => {
     await user.type(screen.getByLabelText('Your player ID'), 'p9{Enter}')
 
     expect(await screen.findByText('Only bid on shiny things.')).toBeInTheDocument()
-    expect(screen.getByText('pending')).toBeInTheDocument()
+    expect(screen.getByText('Waiting for review')).toBeInTheDocument()
+  })
+
+  it('lists every version newest first, with where it came from', async () => {
+    mockPrompts([
+      { id: '1', player_id: 'Wren', prompt_text: 'First go.', status: 'rejected', version: 1, source: 'google_forms' },
+      { id: '2', player_id: 'wren', prompt_text: 'Second go.', status: 'accepted', version: 2, source: 'admin' },
+      { id: '3', player_id: 'Wren', prompt_text: 'Unnumbered.', status: 'pending' },
+    ])
+    const user = userEvent.setup()
+    const { SubmitPromptPage } = await import('./SubmitPromptPage')
+    render(<SubmitPromptPage />)
+
+    expect(screen.getByText(/Enter the nick you used in the form/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Your player ID'), 'WREN{Enter}')
+
+    const list = screen.getByRole('list', { name: 'Your submissions, newest first' })
+    const items = within(list).getAllByRole('listitem')
+    expect(items.map((item) => within(item).getByText(/go\.|Unnumbered/).textContent)).toEqual(['Second go.', 'First go.', 'Unnumbered.'])
+    expect(within(items[0]).getByText('Version 2 · added by an admin')).toBeInTheDocument()
+    expect(within(items[1]).getByText('Version 1 · from the form')).toBeInTheDocument()
+    expect(screen.getByText('3 found')).toBeInTheDocument()
+    expect(screen.queryByText(/Enter the nick you used in the form/)).not.toBeInTheDocument()
+  })
+
+  it('walks through how a prompt gets to play and what makes a strong one', async () => {
+    mockPrompts([])
+    const { SubmitPromptPage } = await import('./SubmitPromptPage')
+    render(<SubmitPromptPage />)
+
+    const steps = within(screen.getByRole('list', { name: 'How it works' })).getAllByRole('heading')
+    expect(steps.map((h) => h.textContent)).toEqual(['Write your agent', 'An admin reviews it', 'It bids for you'])
+    expect(screen.getByRole('heading', { name: 'What makes a strong agent' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Collect, don’t hoard' })).toBeInTheDocument()
+    expect(screen.getByText(/You are Magpie, a patient collector/)).toBeInTheDocument()
   })
 })
