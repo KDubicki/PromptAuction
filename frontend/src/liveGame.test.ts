@@ -9,8 +9,9 @@ import {
   pickSession,
   watchableSessions,
   orderSeats,
+  summarizeLots,
 } from './liveGame'
-import { bid, liveSession } from './test/liveFixtures'
+import { bid, liveSession, lot } from './test/liveFixtures'
 
 describe('watchableSessions / pickSession', () => {
   const running = liveSession({ id: 'run' })
@@ -114,5 +115,21 @@ describe('orderSeats', () => {
     expect(names('haul')).toEqual(['1 Aurelia', '2 Kestrel'])
     const tied = [roster[1], { ...roster[1], player_ref: 'p3', name: 'Magpie' }]
     expect(orderSeats(tied, 'haul', 1000).map((s) => s.entry.name)).toEqual(['Kestrel', 'Magpie'])
+  })
+})
+
+describe('summarizeLots', () => {
+  it('counts sold, unsold and remaining lots, and what the sales cost', () => {
+    const lots = [
+      lot({ number: 1, status: 'sold', price: 40 }),
+      lot({ number: 2, status: 'sold', price: 25 }),
+      lot({ number: 3, status: 'unsold' }),
+      lot({ number: 4 }),
+    ]
+    expect(summarizeLots(lots)).toEqual({ sold: 2, unsold: 1, toGo: 1, spent: 65, average: 33 })
+  })
+
+  it('has no average before the first sale', () => {
+    expect(summarizeLots([lot()]).average).toBeNull()
   })
 })

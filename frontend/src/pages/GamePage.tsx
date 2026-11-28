@@ -223,6 +223,7 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
           lots={session.lots}
           selected={viewNumber}
           liveNumber={liveNumber}
+          livePrice={session.auction?.highest_bid ?? 0}
           followedRef={followed?.player_ref ?? null}
           onSelect={selectLot}
           onLive={liveNumber !== null ? () => selectLot(liveNumber) : undefined}

@@ -122,3 +122,26 @@ export function orderSeats(roster: RosterEntry[], order: SeatOrder, startBudget:
   )
 }
 
+
+export interface LotRun {
+  sold: number
+  unsold: number
+  /** Lots not yet settled, the one on the block included. */
+  toGo: number
+  spent: number
+  /** Average hammer price of the sold lots, rounded; null before the first sale. */
+  average: number | null
+}
+
+/** The session's run of lots in a few numbers: how many went which way, and what they cost. */
+export function summarizeLots(lots: Lot[]): LotRun {
+  const sold = lots.filter((lot) => lot.status === 'sold')
+  const spent = sold.reduce((sum, lot) => sum + (lot.price ?? 0), 0)
+  return {
+    sold: sold.length,
+    unsold: lots.filter((lot) => lot.status === 'unsold').length,
+    toGo: lots.filter((lot) => lot.status === 'pending').length,
+    spent,
+    average: sold.length > 0 ? Math.round(spent / sold.length) : null,
+  }
+}

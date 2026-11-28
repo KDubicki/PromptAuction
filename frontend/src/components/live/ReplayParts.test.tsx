@@ -55,6 +55,35 @@ describe('LotStrip', () => {
   })
 })
 
+describe('LotStrip as a price chart', () => {
+  const run = [
+    lot({ number: 1, status: 'sold', sold_to: 'p2', sold_to_name: 'Kestrel', price: 40 }),
+    lot({ number: 2, status: 'sold', sold_to: 'p1', sold_to_name: 'Aurelia', price: 100 }),
+    lot({ number: 3, status: 'unsold' }),
+    lot({ number: 4 }),
+    lot({ number: 5 }),
+  ]
+
+  it('sums up the run and rules the average sold price across the bars', () => {
+    render(<LotStrip lots={run} selected={4} liveNumber={4} livePrice={60} followedRef="p1" onSelect={vi.fn()} />)
+
+    expect(screen.getByText('2 sold · 1 unsold · 2 to go · 140 spent')).toBeInTheDocument()
+    expect(screen.getByTestId('average-price')).toHaveTextContent('avg 70')
+    expect(screen.getByRole('button', { name: /Lot 4.*on the block now at 60$/ })).toHaveTextContent('60')
+    expect(screen.getByRole('button', { name: /Lot 4/ })).toHaveTextContent('Live')
+    expect(screen.getByRole('button', { name: /Lot 3.*unsold/ })).toHaveTextContent('—')
+    expect(screen.getByRole('button', { name: /Lot 2,/ })).toHaveTextContent('AU')
+  })
+
+  it('draws no average before two lots have sold, and no spend before the first sale', () => {
+    render(<LotStrip lots={[lot({ number: 1 }), lot({ number: 2 })]} selected={1} liveNumber={1} followedRef={null} onSelect={vi.fn()} />)
+
+    expect(screen.getByText('0 sold · 0 unsold · 2 to go')).toBeInTheDocument()
+    expect(screen.queryByTestId('average-price')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Lot 1.*on the block now$/ })).toBeInTheDocument()
+  })
+})
+
 const lotBids = [
   bid({ round: 1, bid: 10, outcome: 'leading' }),
   bid({ round: 2, player_id: 'Kestrel', player_ref: 'p2', bid: 40, outcome: 'leading', won: true }),
