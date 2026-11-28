@@ -49,6 +49,32 @@ describe('LeaderboardPage', () => {
     expect(finish).toHaveAttribute('href', '/?session=g2&agent=k')
   })
 
+  it('headlines the field and puts the top three on cards that follow them into their latest game', () => {
+    setup({ data: games })
+    renderWithProviders(<LeaderboardPage />)
+
+    const highlights = screen.getByRole('region', { name: 'Highlights' })
+    expect(within(highlights).getByText('Finished games')).toBeInTheDocument()
+    expect(within(highlights).getByText('Most wins').nextSibling).toHaveTextContent('2Kamil')
+    expect(within(highlights).getByText('Hottest streak').nextSibling).toHaveTextContent('1Kamil')
+
+    const leaders = within(screen.getByRole('list', { name: 'Top three' })).getAllByRole('listitem')
+    expect(leaders.map((card) => card.getAttribute('aria-label'))).toEqual(['1. Kamil', '2. Tomasz', '3. Jan'])
+    expect(within(leaders[0]).getByText('2 wins in 3 games, average finish 1.3')).toBeInTheDocument()
+    expect(within(leaders[0]).getByText('67% win rate')).toBeInTheDocument()
+    expect(within(leaders[0]).getByRole('link', { name: 'Follow Kamil in Wednesday' })).toHaveAttribute('href', '/?session=g3&agent=k')
+
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(within(rows[0]).getByText('1 won')).toBeInTheDocument()
+    expect(within(rows[2]).getAllByText('—')).toHaveLength(1)
+  })
+
+  it('marks an agent on a run of wins', () => {
+    setup({ data: [games[0], games[2]] })
+    renderWithProviders(<LeaderboardPage />)
+    expect(screen.getByText('2 wins in a row')).toBeInTheDocument()
+  })
+
   it('sorts by a column, flipping on a second click', async () => {
     setup({ data: games })
     renderWithProviders(<LeaderboardPage />)
