@@ -116,4 +116,23 @@ describe('useColorMode', () => {
       Object.defineProperty(window, 'localStorage', { configurable: true, value: original })
     }
   })
+
+  it('reports System until a mode is chosen, and back to the OS on System', () => {
+    const system = stubSystemPrefersLight(true)
+    const { result } = renderHook(() => useColorMode())
+    expect(result.current.preference).toBe('system')
+
+    act(() => result.current.setPreference('dark'))
+    expect(result.current.preference).toBe('dark')
+    expect(result.current.mode).toBe('dark')
+    expect(window.localStorage.getItem(KEY)).toBe('dark')
+
+    act(() => result.current.setPreference('system'))
+    expect(result.current.preference).toBe('system')
+    expect(result.current.mode).toBe('light')
+    expect(window.localStorage.getItem(KEY)).toBeNull()
+
+    act(() => system.emit(false))
+    expect(result.current.mode).toBe('dark')
+  })
 })

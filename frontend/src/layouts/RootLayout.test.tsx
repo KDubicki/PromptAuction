@@ -1,12 +1,21 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RootLayout } from './RootLayout'
 import * as hooks from '../api/hooks'
+import { liveSession } from '../test/liveFixtures'
 
-vi.mock('../api/hooks', () => ({ useGameSessions: vi.fn(() => ({ data: undefined })) }))
+vi.mock('../api/hooks', () => ({
+  useGameSessions: vi.fn(() => ({ data: undefined })),
+  usePrompts: vi.fn(() => ({ data: undefined })),
+}))
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const withSessions = (data: unknown) => vi.mocked(hooks.useGameSessions).mockReturnValue({ data } as any)
+const withPending = (data: unknown) => vi.mocked(hooks.usePrompts).mockReturnValue({ data } as any)
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** Forces MUI's `useMediaQuery` to report a match, standing in for a wide viewport. */
 function stubWideViewport() {
@@ -44,6 +53,11 @@ function renderAt(path: string) {
 const NAV_LABELS = ['Live game', 'Admin', 'Leaderboard', 'Submit prompt']
 
 describe('RootLayout', () => {
+  beforeEach(() => {
+    withSessions(undefined)
+    withPending(undefined)
+  })
+
   afterEach(() => {
     vi.unstubAllGlobals()
   })
@@ -57,8 +71,7 @@ describe('RootLayout', () => {
   it('shows the live dot only while a session runs', () => {
     renderAt('/')
     expect(screen.getByText('Idle')).toBeInTheDocument()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(hooks.useGameSessions).mockReturnValue({ data: [{ status: 'running' }] } as any)
+    withSessions([{ status: 'running' }])
     renderAt('/')
     expect(screen.getByText('Live')).toBeInTheDocument()
   })
@@ -123,11 +136,62 @@ describe('RootLayout', () => {
     })
   })
 
-  it('toggles the colour mode and remembers the choice', async () => {
+  describe('in the sidebar', () => {
+    it('keeps the lot on the block one click away while a game runs', () => {
+      stubWideViewport()
+      withSessions([liveSession()])
+      renderAt('/admin')
+
+      const card = screen.getByRole('link', { name: 'On the block in Evening match: lot 2, Golem Core, 120, held by Aurelia' })
+      expect(card).toHaveAttribute('href', '/?session=s1')
+      expect(screen.getByText('Live')).toBeInTheDocument()
+    })
+
+    it('shows no lot card while nothing runs', () => {
+      stubWideViewport()
+      withSessions([liveSession({ status: 'paused' })])
+      renderAt('/')
+
+      expect(screen.queryByRole('link', { name: /^On the block/ })).not.toBeInTheDocument()
+      expect(screen.getByText('Idle')).toBeInTheDocument()
+    })
+
+    it('counts the prompts waiting for review on the Admin link', () => {
+      stubWideViewport()
+      withPending([{ id: 'a' }, { id: 'b' }])
+      renderAt('/')
+
+      expect(screen.getByRole('link', { name: 'Admin, 2 prompts to review' })).toHaveAttribute('href', '/admin')
+    })
+
+    it('closes the phone drawer when the lot card is followed', async () => {
+      const user = userEvent.setup()
+      withSessions([liveSession()])
+      renderAt('/admin')
+
+      await user.click(screen.getByRole('button', { name: 'Open navigation' }))
+      await user.click(screen.getByRole('link', { name: /^On the block/ }))
+
+      expect(screen.getByText('Game content')).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
+    })
+  })
+
+  it('switches between light, dark and the OS theme, and remembers a fixed choice', async () => {
     const user = userEvent.setup()
+    stubWideViewport()
     renderAt('/')
-    await user.click(screen.getByRole('button', { name: 'Switch to light mode' }))
-    expect(screen.getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument()
-    expect(window.localStorage.getItem('promptauction:color-mode')).toBe('light')
+
+    expect(screen.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Dark' }))
+    expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
+    expect(window.localStorage.getItem('promptauction:color-mode')).toBe('dark')
+
+    await user.click(screen.getByRole('button', { name: 'System' }))
+    expect(window.localStorage.getItem('promptauction:color-mode')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'System' }))
+    expect(screen.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true')
   })
 })
