@@ -1,4 +1,4 @@
-import type { GameSession, GameStatus, Lot, SessionBid } from './types'
+import type { GameSession, GameStatus, Lot, RosterEntry, SessionBid } from './types'
 
 const WATCH_ORDER: Record<GameStatus, number> = { running: 0, paused: 1, completed: 2, pending: 3 }
 
@@ -100,3 +100,25 @@ export function describeCall(bid: SessionBid): CallSummary {
 export function formatSeconds(ms: number | null): string | null {
   return ms === null ? null : `${(ms / 1000).toFixed(1)} s`
 }
+
+export type SeatOrder = 'seat' | 'budget' | 'haul'
+
+export interface Seated {
+  entry: RosterEntry
+  paddle: number
+}
+
+/** Seats in the order asked for. Ties keep seat order, so the room never shuffles for nothing. */
+export function orderSeats(roster: RosterEntry[], order: SeatOrder, startBudget: number): Seated[] {
+  const seats = roster.map((entry, index) => ({ entry, paddle: index + 1 }))
+  if (order === 'seat') return seats
+  const budget = (s: Seated) => s.entry.budget ?? startBudget
+  const required = (s: Seated) => s.entry.items.filter((item) => item.required).length
+  const quality = (s: Seated) => s.entry.items.reduce((sum, item) => sum + (item.required ? item.quality : 0), 0)
+  return [...seats].sort((a, b) =>
+    order === 'budget'
+      ? budget(b) - budget(a) || a.paddle - b.paddle
+      : required(b) - required(a) || quality(b) - quality(a) || a.paddle - b.paddle,
+  )
+}
+

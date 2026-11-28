@@ -8,6 +8,7 @@ import {
   latestCalls,
   pickSession,
   watchableSessions,
+  orderSeats,
 } from './liveGame'
 import { bid, liveSession } from './test/liveFixtures'
 
@@ -92,5 +93,26 @@ describe('formatSeconds', () => {
   it('formats milliseconds as seconds', () => {
     expect(formatSeconds(7374)).toBe('7.4 s')
     expect(formatSeconds(null)).toBeNull()
+  })
+})
+
+describe('orderSeats', () => {
+  const roster = liveSession().roster
+  const names = (order: 'seat' | 'budget' | 'haul') => orderSeats(roster, order, 1000).map((s) => `${s.paddle} ${s.entry.name}`)
+
+  it('keeps seat order, numbering paddles from one', () => {
+    expect(names('seat')).toEqual(['1 Aurelia', '2 Kestrel'])
+  })
+
+  it('puts the most budget left first, falling back to the start budget', () => {
+    expect(names('budget')).toEqual(['2 Kestrel', '1 Aurelia'])
+    const unknown = [{ ...roster[0], budget: null }, roster[1]]
+    expect(orderSeats(unknown, 'budget', 1000).map((s) => s.paddle)).toEqual([1, 2])
+  })
+
+  it('puts the best haul of required items first', () => {
+    expect(names('haul')).toEqual(['1 Aurelia', '2 Kestrel'])
+    const tied = [roster[1], { ...roster[1], player_ref: 'p3', name: 'Magpie' }]
+    expect(orderSeats(tied, 'haul', 1000).map((s) => s.entry.name)).toEqual(['Kestrel', 'Magpie'])
   })
 })

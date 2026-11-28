@@ -69,6 +69,55 @@ describe('AgentSeats', () => {
   })
 })
 
+describe('AgentSeats controls', () => {
+  it('reorders the seats by budget left or haul, keeping paddle numbers', async () => {
+    const user = userEvent.setup()
+    const { roster } = liveSession()
+    render(<AgentSeats roster={roster} startBudget={1000} calls={new Map()} leaderRef={null} note="Agents now." />)
+
+    expect(screen.getByRole('heading', { name: 'In the room' })).toBeInTheDocument()
+    expect(screen.getByText('2 agents')).toBeInTheDocument()
+    expect(screen.getByText('Agents now.')).toBeInTheDocument()
+    const order = () => within(screen.getByRole('list', { name: 'Agents' })).getAllByRole('heading').map((h) => h.textContent)
+    expect(order()).toEqual(['Aurelia', 'Kestrel'])
+
+    await user.click(screen.getByRole('button', { name: 'Budget left' }))
+    expect(order()).toEqual(['Kestrel', 'Aurelia'])
+    expect(screen.getByRole('listitem', { name: 'Kestrel' })).toHaveTextContent('02')
+
+    await user.click(screen.getByRole('button', { name: 'Haul' }))
+    expect(order()).toEqual(['Aurelia', 'Kestrel'])
+
+    await user.click(screen.getByRole('button', { name: 'Haul' }))
+    expect(screen.getByRole('button', { name: 'Haul' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('switches to one row per agent and remembers it', async () => {
+    const user = userEvent.setup()
+    const session = liveSession()
+    const calls = latestCalls([bid({ round: 2, bid: 120, reason: 'Need this one.' })])
+    const onFollow = vi.fn()
+    const { unmount } = render(
+      <AgentSeats roster={session.roster} startBudget={1000} calls={calls} leaderRef="p1" followedRef="p2" onFollow={onFollow} />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Rows' }))
+    expect(screen.getByRole('button', { name: 'Rows' })).toHaveAttribute('aria-pressed', 'true')
+    const aurelia = screen.getByRole('listitem', { name: 'Aurelia, leading' })
+    expect(aurelia).toHaveTextContent('Leading · 2 items')
+    expect(within(aurelia).getByText('Need this one.')).toBeInTheDocument()
+    await user.click(within(aurelia).getByRole('button', { name: 'Follow Aurelia' }))
+    expect(onFollow).toHaveBeenCalledWith('p1')
+    expect(screen.getByRole('listitem', { name: 'Kestrel' })).toHaveTextContent('Prompt v1 · 0 items')
+
+    await user.click(screen.getByRole('button', { name: 'Rows' }))
+    unmount()
+    render(<AgentSeats roster={session.roster} startBudget={1000} calls={calls} leaderRef={null} />)
+    expect(screen.getByRole('button', { name: 'Rows' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('listitem', { name: 'Kestrel' })).toHaveTextContent('No calls on this lot')
+  })
+})
+
 describe('RoomTranscript', () => {
   it('lists rounds newest first with every call, reason and response time', () => {
     render(

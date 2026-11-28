@@ -4,7 +4,7 @@ import { fonts, line, palette, radius, text, weights, type ColorMode } from './t
 import { displayType } from './type'
 
 export { fonts, palette, radius, weights, type ColorMode } from './tokens'
-export { displayType, figureType, inlineFigureType } from './type'
+export { displayType, figureType, inlineFigureType, voiceType } from './type'
 
 /** MUI's `sm` breakpoint, for type that steps down on a phone. */
 const PHONE = '@media (max-width:599.95px)'

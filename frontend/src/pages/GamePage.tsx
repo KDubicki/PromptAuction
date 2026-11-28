@@ -249,23 +249,21 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
         )}
       </Box>
 
-      <Stack spacing={1.5}>
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          {isLiveView
+      <AgentSeats
+        note={
+          isLiveView
             ? 'Agents now. Follow one to see everything it answered, or tap Why? to see what it was looking at.'
-            : `Agents as they stood when lot ${viewNumber} came up. Follow one to see everything it answered, or tap Why? to see what it was looking at.`}
-        </Typography>
-        <AgentSeats
-          roster={seats.roster}
-          startBudget={session.settings.budget}
-          calls={seats.calls}
-          leaderRef={seats.leaderRef}
-          followedRef={followed?.player_ref ?? null}
-          waiting={isLiveView && session.status === 'running'}
-          onFollow={toggleFollow}
-          onInspect={inspect}
-        />
-      </Stack>
+            : `Agents as they stood when lot ${viewNumber} came up. Follow one to see everything it answered, or tap Why? to see what it was looking at.`
+        }
+        roster={seats.roster}
+        startBudget={session.settings.budget}
+        calls={seats.calls}
+        leaderRef={seats.leaderRef}
+        followedRef={followed?.player_ref ?? null}
+        waiting={isLiveView && session.status === 'running'}
+        onFollow={toggleFollow}
+        onInspect={inspect}
+      />
 
       {followed && (
         <AgentDiary

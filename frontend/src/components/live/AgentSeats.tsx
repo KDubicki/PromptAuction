@@ -1,10 +1,15 @@
-import { Box, Button, Stack, Typography } from '@mui/material'
+import { useId, useState, type ReactNode } from 'react'
+import { Box, Button, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import ViewAgendaOutlinedIcon from '@mui/icons-material/ViewAgendaOutlined'
+import ViewModuleOutlinedIcon from '@mui/icons-material/ViewModuleOutlined'
 
-import { TONE_COLOR, describeCall } from '../../liveGame'
+import { TONE_COLOR, describeCall, orderSeats, type SeatOrder } from '../../liveGame'
 import { fadeUp, ripple } from '../../motion'
+import { pluralize } from '../../plural'
 import { initials } from '../../replay'
+import { displayType, figureType, voiceType, weights } from '../../theme'
 import type { OwnedItem, RosterEntry, SessionBid } from '../../types'
-import { displayType, figureType, voiceType } from '../../theme/type'
+import { useStoredState } from '../../useStoredState'
 
 function ItemTag({ item }: { item: OwnedItem }) {
   return (
@@ -56,8 +61,132 @@ export function Monogram({ name, active }: { name: string; active: boolean }) {
   )
 }
 
+/** The seat number on the paddle: fixed for the session, whatever order the seats are shown in. */
+function Paddle({ number, leading, size }: { number: number; leading: boolean; size: string }) {
+  return (
+    <Box
+      aria-hidden
+      data-figure
+      sx={{ ...figureType(weights.hair), fontSize: size, color: leading ? 'primary.main' : 'text.secondary', flexShrink: 0 }}
+    >
+      {String(number).padStart(2, '0')}
+    </Box>
+  )
+}
+
+function Budget({ budget, startBudget, size }: { budget: number; startBudget: number; size: string }) {
+  const spentPct = startBudget > 0 ? Math.min(100, ((startBudget - budget) / startBudget) * 100) : 0
+  return (
+    <Stack spacing={0.75} sx={{ minWidth: 0 }}>
+      <Typography data-figure sx={{ ...figureType(), fontSize: size }}>
+        {budget}
+        <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.75rem', fontWeight: 400, letterSpacing: 0, ml: 0.75 }}>
+          of {startBudget} pts left
+        </Box>
+      </Typography>
+      <Box aria-hidden sx={{ height: 4, borderRadius: 2, bgcolor: 'divider', overflow: 'hidden' }}>
+        <Box sx={{ width: `${100 - spentPct}%`, height: '100%', bgcolor: 'text.secondary', transition: 'width 600ms ease' }} />
+      </Box>
+    </Stack>
+  )
+}
+
+function Haul({ items }: { items: OwnedItem[] }) {
+  if (items.length === 0) {
+    return (
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        Nothing won yet
+      </Typography>
+    )
+  }
+  return (
+    <Stack component="ul" direction="row" aria-label="Items won" sx={{ listStyle: 'none', m: 0, p: 0, gap: 0.75, flexWrap: 'wrap' }}>
+      {items.map((item) => (
+        <ItemTag key={item.lot_number} item={item} />
+      ))}
+    </Stack>
+  )
+}
+
+interface CallProps {
+  name: string
+  call: SessionBid | undefined
+  waiting: boolean
+  /** How many lines of the reason to show before it is cut off. */
+  lines: number
+  onInspect?: (call: SessionBid) => void
+}
+
+function LastCall({ name, call, waiting, lines, onInspect }: CallProps) {
+  if (!call) {
+    return (
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        {waiting ? 'Thinking about the first call' : 'No calls on this lot'}
+      </Typography>
+    )
+  }
+  const summary = describeCall(call)
+  return (
+    <Stack key={`${call.lot_number}-${call.round}`} spacing={0.75} sx={{ ...fadeUp(0, 6), minWidth: 0 }}>
+      <Typography sx={{ fontWeight: weights.bold, color: TONE_COLOR[summary.tone] }}>
+        {summary.text}
+        {summary.tag && (
+          <Box component="span" sx={{ fontWeight: 400, ml: 1, typography: 'caption' }}>
+            {summary.tag}
+          </Box>
+        )}
+      </Typography>
+      {call.reason && (
+        <Typography
+          component="q"
+          variant="body2"
+          sx={{
+            ...voiceType,
+            color: 'text.secondary',
+            display: '-webkit-box',
+            WebkitLineClamp: lines,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
+          {call.reason}
+        </Typography>
+      )}
+      {onInspect && (
+        <Box>
+          <Button size="small" onClick={() => onInspect(call)} aria-label={`Why ${name} answered this way`} sx={{ px: 0, minHeight: 28 }}>
+            Why?
+          </Button>
+        </Box>
+      )}
+    </Stack>
+  )
+}
+
+function FollowButton({ name, followed, onFollow }: { name: string; followed: boolean; onFollow: () => void }) {
+  return (
+    <Button
+      size="small"
+      variant={followed ? 'contained' : 'outlined'}
+      color="secondary"
+      onClick={onFollow}
+      aria-pressed={followed}
+      aria-label={followed ? `Stop following ${name}` : `Follow ${name}`}
+      sx={{ flexShrink: 0 }}
+    >
+      {followed ? 'Following' : 'Follow'}
+    </Button>
+  )
+}
+
+function statusLabel(entry: RosterEntry, leading: boolean): string {
+  if (leading) return 'Leading'
+  return entry.version ? `Prompt v${entry.version}` : 'Agent'
+}
+
 interface SeatProps {
   entry: RosterEntry
+  paddle: number
   startBudget: number
   leading: boolean
   followed: boolean
@@ -67,119 +196,104 @@ interface SeatProps {
   onInspect?: (call: SessionBid) => void
 }
 
-function Seat({ entry, startBudget, leading, followed, call, waiting, onFollow, onInspect }: SeatProps) {
-  const budget = entry.budget ?? startBudget
-  const spentPct = startBudget > 0 ? Math.min(100, ((startBudget - budget) / startBudget) * 100) : 0
-  const summary = call ? describeCall(call) : null
+function seatFrame(leading: boolean, followed: boolean) {
+  return {
+    border: followed ? 2 : 1,
+    borderColor: followed ? 'secondary.main' : leading ? 'primary.main' : 'divider',
+    bgcolor: 'background.paper',
+    transition: 'border-color 300ms ease, box-shadow 300ms ease',
+    minWidth: 0,
+  }
+}
 
+/** A paddle card: seat number, name, what is left to spend, what it has won, and its last word. */
+function SeatCard({ entry, paddle, startBudget, leading, followed, call, waiting, onFollow, onInspect }: SeatProps) {
   return (
     <Stack
       component="li"
       aria-label={`${entry.name}${leading ? ', leading' : ''}`}
       spacing={2}
       sx={{
+        ...seatFrame(leading, followed),
         p: { xs: 2, sm: 2.5 },
         borderRadius: 3,
-        border: followed ? 2 : 1,
-        borderColor: followed ? 'secondary.main' : leading ? 'primary.main' : 'divider',
-        bgcolor: 'background.paper',
         boxShadow: (t) => (leading ? `inset 0 3px 0 ${t.palette.primary.main}` : 'none'),
-        transition: 'border-color 300ms ease, box-shadow 300ms ease',
-        minWidth: 0,
       }}
     >
-      <Stack direction="row" sx={{ alignItems: 'center', gap: 1.5 }}>
-        <Monogram key={leading ? 'lead' : 'idle'} name={entry.name} active={leading} />
-        <Stack sx={{ minWidth: 0, flex: 1 }}>
-          <Typography variant="h5" component="h3" sx={{ overflowWrap: 'anywhere', lineHeight: 1.2 }}>
-            {entry.name}
-          </Typography>
-          <Typography variant="overline" data-figure sx={{ color: leading ? 'primary.main' : 'text.secondary' }}>
-            {leading ? 'Leading' : entry.version ? `Prompt v${entry.version}` : 'Agent'}
-          </Typography>
-        </Stack>
-        {onFollow && (
-          <Button
-            size="small"
-            variant={followed ? 'contained' : 'outlined'}
-            color="secondary"
-            onClick={onFollow}
-            aria-pressed={followed}
-            aria-label={followed ? `Stop following ${entry.name}` : `Follow ${entry.name}`}
-          >
-            {followed ? 'Following' : 'Follow'}
-          </Button>
-        )}
+      <Stack direction="row" sx={{ alignItems: 'flex-start', justifyContent: 'space-between', gap: 1.5 }}>
+        <Paddle number={paddle} leading={leading} size="2.75rem" />
+        {onFollow && <FollowButton name={entry.name} followed={followed} onFollow={onFollow} />}
       </Stack>
 
-      <Stack spacing={0.75}>
-        <Typography data-figure sx={{ ...figureType(), fontSize: '2.25rem' }}>
-          {budget}
-          <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.75rem', fontWeight: 400, letterSpacing: 0, ml: 0.75 }}>
-            of {startBudget} pts left
-          </Box>
+      <Stack spacing={0.75} sx={{ minWidth: 0 }}>
+        <Typography variant="h5" component="h3" sx={{ ...displayType, fontSize: '1.875rem', overflowWrap: 'anywhere' }}>
+          {entry.name}
         </Typography>
-        <Box aria-hidden sx={{ height: 4, borderRadius: 2, bgcolor: 'divider', overflow: 'hidden' }}>
-          <Box sx={{ width: `${100 - spentPct}%`, height: '100%', bgcolor: 'text.secondary', transition: 'width 600ms ease' }} />
-        </Box>
+        <Typography variant="overline" data-figure sx={{ color: leading ? 'primary.main' : 'text.secondary' }}>
+          {statusLabel(entry, leading)}
+        </Typography>
       </Stack>
 
-      {entry.items.length > 0 ? (
-        <Stack component="ul" direction="row" aria-label="Items won" sx={{ listStyle: 'none', m: 0, p: 0, gap: 0.75, flexWrap: 'wrap' }}>
-          {entry.items.map((item) => (
-            <ItemTag key={item.lot_number} item={item} />
-          ))}
-        </Stack>
-      ) : (
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          Nothing won yet
-        </Typography>
-      )}
+      <Budget budget={entry.budget ?? startBudget} startBudget={startBudget} size="2.25rem" />
+      <Haul items={entry.items} />
 
       <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1.75, mt: 'auto !important' }}>
-        {summary && call ? (
-          <Stack key={`${call.lot_number}-${call.round}`} spacing={0.75} sx={fadeUp(0, 6)}>
-            <Typography sx={{ fontWeight: 600, color: TONE_COLOR[summary.tone] }}>
-              {summary.text}
-              {summary.tag && (
-                <Box component="span" sx={{ fontWeight: 400, ml: 1, typography: 'caption' }}>
-                  {summary.tag}
-                </Box>
-              )}
-            </Typography>
-            {call.reason && (
-              <Typography
-                component="q"
-                variant="body2"
-                sx={{
-                  ...voiceType,
-                  color: 'text.secondary',
-                  display: '-webkit-box',
-                  WebkitLineClamp: 3,
-                  WebkitBoxOrient: 'vertical',
-                  overflow: 'hidden',
-                }}
-              >
-                {call.reason}
-              </Typography>
-            )}
-            {onInspect && (
-              <Box>
-                <Button size="small" onClick={() => onInspect(call)} aria-label={`Why ${entry.name} answered this way`} sx={{ px: 0, minHeight: 28 }}>
-                  Why?
-                </Button>
-              </Box>
-            )}
-          </Stack>
-        ) : (
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {waiting ? 'Thinking about the first call' : 'No calls on this lot'}
-          </Typography>
-        )}
+        <LastCall name={entry.name} call={call} waiting={waiting} lines={3} onInspect={onInspect} />
       </Box>
     </Stack>
   )
 }
+
+/** The same seat on one line, for a big room where cards would scroll for ever. */
+function SeatRow({ entry, paddle, startBudget, leading, followed, call, waiting, onFollow, onInspect }: SeatProps) {
+  return (
+    <Box
+      component="li"
+      aria-label={`${entry.name}${leading ? ', leading' : ''}`}
+      sx={{
+        ...seatFrame(leading, followed),
+        borderRadius: 2,
+        borderLeft: 3,
+        borderLeftColor: leading ? 'primary.main' : followed ? 'secondary.main' : 'divider',
+        display: 'grid',
+        gridTemplateColumns: { xs: 'auto 1fr auto', md: '48px minmax(140px, 1fr) minmax(170px, 0.8fr) minmax(200px, 1.6fr) auto' },
+        alignItems: 'center',
+        columnGap: 2,
+        rowGap: 1.5,
+        px: { xs: 2, sm: 2.5 },
+        py: 1.5,
+      }}
+    >
+      <Paddle number={paddle} leading={leading} size="2rem" />
+      <Stack sx={{ minWidth: 0 }}>
+        <Typography variant="h5" component="h3" sx={{ overflowWrap: 'anywhere' }}>
+          {entry.name}
+        </Typography>
+        <Typography variant="overline" data-figure sx={{ color: leading ? 'primary.main' : 'text.secondary' }}>
+          {statusLabel(entry, leading)}
+          {` · ${pluralize(entry.items.length, 'item')}`}
+        </Typography>
+      </Stack>
+      <Box sx={{ gridColumn: { xs: '1 / -1', md: 'auto' }, order: { xs: 3, md: 0 } }}>
+        <Budget budget={entry.budget ?? startBudget} startBudget={startBudget} size="1.5rem" />
+      </Box>
+      <Box sx={{ gridColumn: { xs: '1 / -1', md: 'auto' }, order: { xs: 4, md: 0 }, minWidth: 0 }}>
+        <LastCall name={entry.name} call={call} waiting={waiting} lines={1} onInspect={onInspect} />
+      </Box>
+      <Box sx={{ justifySelf: 'end' }}>{onFollow && <FollowButton name={entry.name} followed={followed} onFollow={onFollow} />}</Box>
+    </Box>
+  )
+}
+
+type SeatView = 'cards' | 'rows'
+
+const ORDERS: { value: SeatOrder; label: string }[] = [
+  { value: 'seat', label: 'Seat' },
+  { value: 'budget', label: 'Budget left' },
+  { value: 'haul', label: 'Haul' },
+]
+
+const VIEWS = ['cards', 'rows'] as const
 
 interface Props {
   roster: RosterEntry[]
@@ -188,38 +302,99 @@ interface Props {
   leaderRef: string | null
   followedRef?: string | null
   waiting?: boolean
+  /** A line under the heading on what the seats show and what can be done with them. */
+  note?: ReactNode
   onFollow?: (playerRef: string) => void
   onInspect?: (call: SessionBid) => void
 }
 
 /** The bidders in the room, each with their budget, their haul and their last word. */
-export function AgentSeats({ roster, startBudget, calls, leaderRef, followedRef = null, waiting = false, onFollow, onInspect }: Props) {
+export function AgentSeats({ roster, startBudget, calls, leaderRef, followedRef = null, waiting = false, note, onFollow, onInspect }: Props) {
+  const headingId = useId()
+  const [order, setOrder] = useState<SeatOrder>('seat')
+  const [view, setView] = useStoredState<SeatView>('promptauction:seat-view', 'cards', VIEWS)
+  const Seat = view === 'cards' ? SeatCard : SeatRow
+
   return (
-    <Box
-      component="ul"
-      aria-label="Agents"
-      sx={{
-        listStyle: 'none',
-        m: 0,
-        p: 0,
-        display: 'grid',
-        gap: { xs: 2, sm: 2.5 },
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
-      }}
-    >
-      {roster.map((entry) => (
-        <Seat
-          key={entry.player_ref}
-          entry={entry}
-          startBudget={startBudget}
-          leading={entry.player_ref === leaderRef}
-          followed={entry.player_ref === followedRef}
-          call={calls.get(entry.player_ref) ?? calls.get(entry.name)}
-          waiting={waiting}
-          onFollow={onFollow ? () => onFollow(entry.player_ref) : undefined}
-          onInspect={onInspect}
-        />
-      ))}
-    </Box>
+    <Stack component="section" aria-labelledby={headingId} spacing={2}>
+      <Stack
+        direction={{ xs: 'column', md: 'row' }}
+        sx={{ justifyContent: 'space-between', alignItems: { md: 'flex-end' }, gap: 2 }}
+      >
+        <Stack spacing={1} sx={{ minWidth: 0 }}>
+          <Stack direction="row" sx={{ alignItems: 'baseline', gap: 1.5, flexWrap: 'wrap' }}>
+            <Typography id={headingId} variant="h3" component="h2">
+              In the room
+            </Typography>
+            <Typography variant="overline" data-figure sx={{ color: 'text.secondary' }}>
+              {pluralize(roster.length, 'agent')}
+            </Typography>
+          </Stack>
+          {note && (
+            <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: '72ch' }}>
+              {note}
+            </Typography>
+          )}
+        </Stack>
+        <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap', flexShrink: 0 }}>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={order}
+            onChange={(_, next: SeatOrder | null) => next && setOrder(next)}
+            aria-label="Order agents by"
+            sx={{ '& .MuiToggleButton-root': { textTransform: 'none', px: 1.5 } }}
+          >
+            {ORDERS.map((o) => (
+              <ToggleButton key={o.value} value={o.value}>
+                {o.label}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={view}
+            onChange={(_, next: SeatView | null) => next && setView(next)}
+            aria-label="Show agents as"
+          >
+            <ToggleButton value="cards" aria-label="Cards">
+              <ViewModuleOutlinedIcon fontSize="small" />
+            </ToggleButton>
+            <ToggleButton value="rows" aria-label="Rows">
+              <ViewAgendaOutlinedIcon fontSize="small" />
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
+      </Stack>
+
+      <Box
+        component="ul"
+        aria-label="Agents"
+        sx={{
+          listStyle: 'none',
+          m: 0,
+          p: 0,
+          display: 'grid',
+          gap: view === 'cards' ? { xs: 2, sm: 2.5 } : 1,
+          gridTemplateColumns: view === 'cards' ? 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))' : '1fr',
+        }}
+      >
+        {orderSeats(roster, order, startBudget).map(({ entry, paddle }) => (
+          <Seat
+            key={entry.player_ref}
+            entry={entry}
+            paddle={paddle}
+            startBudget={startBudget}
+            leading={entry.player_ref === leaderRef}
+            followed={entry.player_ref === followedRef}
+            call={calls.get(entry.player_ref) ?? calls.get(entry.name)}
+            waiting={waiting}
+            onFollow={onFollow ? () => onFollow(entry.player_ref) : undefined}
+            onInspect={onInspect}
+          />
+        ))}
+      </Box>
+    </Stack>
   )
 }
