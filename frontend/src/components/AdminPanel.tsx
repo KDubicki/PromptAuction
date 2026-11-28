@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Alert, Box, Button, Stack, Typography } from '@mui/material'
 
+import { AdminJumpBar, AdminOverview, type AdminSection } from './AdminOverview'
 import { GoogleFormSourcePanel } from './GoogleFormSourcePanel'
 import { PageHeader } from './PageHeader'
 import { Panel } from './Panel'
@@ -101,6 +102,15 @@ function PromptRow({ prompt, last }: { prompt: PromptSubmission; last: boolean }
   )
 }
 
+/** A jump target: clears the sticky bars above it when scrolled to. */
+function Section({ id, children }: { id: AdminSection; children: ReactNode }) {
+  return (
+    <Stack id={id} spacing={3} sx={{ scrollMarginTop: { xs: 128, sm: 136, lg: 72 } }}>
+      {children}
+    </Stack>
+  )
+}
+
 export function AdminPanel() {
   const { data: pendingPrompts = [] } = usePrompts('pending')
   const { data: sessions = [] } = useGameSessions()
@@ -116,12 +126,20 @@ export function AdminPanel() {
         lead="Create a session, add players, and start it. Each player bids with the prompt version they had when the session started."
       />
 
-      <SessionsPanel selectedId={selected?.id ?? null} onSelect={setChosenId} />
-      {selected && <SessionRoster session={selected} />}
-      {selected && selected.standings.length > 0 && <SessionStandings session={selected} />}
+      <AdminOverview />
+      <AdminJumpBar counts={{ sessions: sessions.length, review: pendingPrompts.length }} />
 
-      <PlayersPanel />
+      <Section id="sessions">
+        <SessionsPanel selectedId={selected?.id ?? null} onSelect={setChosenId} />
+        {selected && <SessionRoster session={selected} />}
+        {selected && selected.standings.length > 0 && <SessionStandings session={selected} />}
+      </Section>
 
+      <Section id="players">
+        <PlayersPanel />
+      </Section>
+
+      <Section id="review">
       <Panel title="Review queue" slug={`${pendingPrompts.length} pending`} flush>
         {pendingPrompts.length === 0 ? (
           <Box sx={{ px: 2.5, py: 5, textAlign: 'center' }}>
@@ -137,8 +155,11 @@ export function AdminPanel() {
           </Stack>
         )}
       </Panel>
+      </Section>
 
-      <GoogleFormSourcePanel />
+      <Section id="entry-form">
+        <GoogleFormSourcePanel />
+      </Section>
     </Stack>
   )
 }

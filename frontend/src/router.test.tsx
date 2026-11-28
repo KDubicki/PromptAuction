@@ -17,6 +17,8 @@ vi.mock('./api/hooks', () => ({
   useGameSessions: vi.fn(() => ({ data: [] })),
   useSessionBids: vi.fn(() => ({ data: [] })),
   useEntryForm: vi.fn(() => ({ data: null })),
+  usePlayers: vi.fn(() => ({ data: [] })),
+  useGoogleFormStatus: vi.fn(() => ({ data: undefined })),
 }))
 
 function renderRouter() {

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AdminPage } from './AdminPage'
@@ -13,6 +14,8 @@ vi.mock('../api/hooks', () => ({
   usePrompts: vi.fn(),
   useUpdatePromptStatus: vi.fn(),
   useGameSessions: vi.fn(() => ({ data: [] })),
+  usePlayers: vi.fn(() => ({ data: [] })),
+  useGoogleFormStatus: vi.fn(() => ({ data: undefined })),
 }))
 
 describe('AdminPage', () => {
@@ -22,8 +25,9 @@ describe('AdminPage', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     vi.mocked(hooks.useUpdatePromptStatus).mockReturnValue({ mutate: vi.fn() } as any)
 
-    render(<AdminPage />)
+    render(<AdminPage />, { wrapper: MemoryRouter })
     expect(screen.getByRole('heading', { name: 'Admin' })).toBeInTheDocument()
-    expect(screen.getByText('Review queue')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Overview' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Review queue' })).toBeInTheDocument()
   })
 })

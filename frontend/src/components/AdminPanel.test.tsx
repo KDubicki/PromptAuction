@@ -11,6 +11,10 @@ import type { GameSession, PromptSubmission } from '../types'
 const withNotice = expect.objectContaining({ onSuccess: expect.any(Function) })
 
 vi.mock('./GoogleFormSourcePanel', () => ({ GoogleFormSourcePanel: () => null }))
+vi.mock('./AdminOverview', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./AdminOverview')>()),
+  AdminOverview: () => null,
+}))
 
 vi.mock('./SessionsPanel', () => ({
   SessionsPanel: ({ selectedId, onSelect }: { selectedId: string | null; onSelect: (id: string) => void }) => (
