@@ -1,5 +1,7 @@
 import { Box, Stack, Typography } from '@mui/material'
 
+import { figureType } from '../theme/type'
+
 interface Props {
   label: string
   value: string | number
@@ -10,28 +12,29 @@ interface Props {
 }
 
 /**
- * A single labelled figure. All numerals are mono and tabular so a row of
- * these stays aligned as values change.
+ * A single labelled figure: a small spaced label over a large hairline
+ * number. Mono and tabular, so a row of these stays aligned as values change.
  */
 export function Figure({ label, value, suffix, emphasis = false }: Props) {
   return (
-    <Stack spacing={0.25} sx={{ minWidth: 0 }}>
+    <Stack spacing={0.75} sx={{ minWidth: 0 }}>
       <Typography variant="overline" sx={{ color: 'text.secondary' }}>
         {label}
       </Typography>
       <Box
         data-figure
         sx={{
-          fontFamily: (t) => t.typography.caption.fontFamily,
-          fontSize: { xs: '1.125rem', sm: '1.25rem' },
-          fontWeight: 500,
-          lineHeight: 1.2,
+          ...figureType(),
+          fontSize: { xs: '2rem', sm: '2.5rem' },
           color: emphasis ? 'primary.main' : 'text.primary',
         }}
       >
         {value}
         {suffix && (
-          <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.8em', ml: 0.5 }}>
+          <Box
+            component="span"
+            sx={{ color: 'text.secondary', fontSize: '0.75rem', fontWeight: 400, letterSpacing: 0, ml: 0.75 }}
+          >
             {suffix}
           </Box>
         )}

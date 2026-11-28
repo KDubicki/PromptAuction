@@ -7,6 +7,7 @@ import { TONE_COLOR, describeCall, formatSeconds, groupRounds, playerKey } from 
 import { fadeUp } from '../../motion'
 import { pluralize } from '../../plural'
 import type { SessionBid } from '../../types'
+import { voiceType } from '../../theme/type'
 
 interface Props {
   lotNumber: number
@@ -65,7 +66,7 @@ function Call({ bid, followed, order, onInspect }: { bid: SessionBid; followed: 
       </Typography>
       <Typography
         variant="body2"
-        sx={{ fontStyle: 'italic', color: 'text.secondary', gridColumn: { xs: '1 / -1', sm: 'auto' }, order: { xs: 4, sm: 0 } }}
+        sx={{ ...voiceType, color: 'text.secondary', gridColumn: { xs: '1 / -1', sm: 'auto' }, order: { xs: 4, sm: 0 } }}
       >
         {bid.reason ?? ''}
       </Typography>

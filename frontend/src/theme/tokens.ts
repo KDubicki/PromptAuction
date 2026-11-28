@@ -38,10 +38,30 @@ export const line = {
   light: 'rgba(85, 103, 126, 0.20)',
 } as const
 
+/**
+ * One distinctive face, used decisively: Bricolage Grotesque sets every word,
+ * from 7rem lot names down to body copy, and JetBrains Mono sets every figure.
+ * Both are variable, loaded from Google Fonts in `index.html`.
+ */
+const SANS = '"Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif'
+const MONO = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace'
+
 export const fonts = {
-  display: '"Archivo", "Helvetica Neue", Arial, sans-serif',
-  body: '"IBM Plex Sans", system-ui, -apple-system, sans-serif',
-  data: '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace',
+  display: SANS,
+  body: SANS,
+  data: MONO,
+} as const
+
+/**
+ * Weights live at the extremes. Display is 800 and condensed; giant figures
+ * are hairline mono. The middle of the axis is only for running text.
+ */
+export const weights = {
+  hair: 100,
+  thin: 200,
+  regular: 400,
+  bold: 700,
+  heavy: 800,
 } as const
 
 export const radius = { sm: 4, md: 8, lg: 12 } as const

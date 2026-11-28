@@ -11,6 +11,7 @@ import { fadeUp } from '../../motion'
 import { pluralize } from '../../plural'
 import { summarizeDiary, type DiaryEntry } from '../../replay'
 import type { SessionBid } from '../../types'
+import { voiceType } from '../../theme/type'
 
 interface Props {
   name: string
@@ -174,7 +175,7 @@ function DiaryRow({
             variant="body2"
             sx={{
               gridColumn: { xs: '2', md: '2 / 5' },
-              fontStyle: 'italic',
+              ...voiceType,
               color: 'text.secondary',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -212,7 +213,7 @@ function DiaryRow({
                     </Box>
                   )}
                 </Typography>
-                <Typography variant="body2" sx={{ fontStyle: 'italic', color: 'text.secondary', gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
+                <Typography variant="body2" sx={{ ...voiceType, color: 'text.secondary', gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
                   {call.reason ?? ''}
                 </Typography>
                 <Typography variant="caption" data-figure sx={{ color: 'text.disabled' }}>

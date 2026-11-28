@@ -1,14 +1,24 @@
-import { Button, Stack, Typography } from '@mui/material'
+import { Box, Button, Stack, Typography } from '@mui/material'
 import { Link } from 'react-router-dom'
+
+import { figureType, weights } from '../theme'
 import { usePageTitle } from '../usePageTitle'
 
 export function NotFoundPage() {
   usePageTitle('Not found')
   return (
-    <Stack spacing={2.5} sx={{ alignItems: 'flex-start', maxWidth: '48ch', py: { xs: 6, sm: 10 } }}>
-      <Typography variant="overline" data-figure sx={{ color: 'text.disabled' }}>
+    <Stack spacing={3} sx={{ alignItems: 'flex-start', maxWidth: '56ch', py: { xs: 4, sm: 8 } }}>
+      <Box
+        data-figure
+        sx={{
+          ...figureType(weights.hair),
+          fontSize: { xs: '7rem', sm: '12rem' },
+          color: 'text.disabled',
+          ml: '-0.06em',
+        }}
+      >
         404
-      </Typography>
+      </Box>
       <Typography variant="h2" component="h1">
         No lot at this address
       </Typography>

@@ -106,7 +106,7 @@ export function PlayersPanel() {
                       </Box>
                     </Stack>
                   ) : (
-                    <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                       No accepted prompt yet
                     </Typography>
                   )}

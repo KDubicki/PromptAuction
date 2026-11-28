@@ -1,20 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Box, Card, Stack, Typography } from '@mui/material'
-import type { Theme } from '@mui/material/styles'
 
 import { useCountUp } from '../../motion'
+import { displayType, figureType } from '../../theme/type'
 import type { GameSession, Lot } from '../../types'
 
 const SOLD_BANNER_MS = 5000
 
-const display = {
-  fontFamily: (t: Theme) => t.typography.h1.fontFamily,
-  fontWeight: 800,
-  letterSpacing: '-0.035em',
-  lineHeight: 0.95,
-}
-
-const figure = { fontFamily: (t: Theme) => t.typography.caption.fontFamily }
 
 /** Ten segments, one per quality point. */
 export function QualityMeter({ quality }: { quality: number }) {
@@ -97,7 +89,7 @@ function SoldBanner({ lot }: { lot: Lot }) {
         },
       }}
     >
-      <Box sx={{ ...display, fontSize: { xs: '3.5rem', sm: '5rem', md: '6.5rem' } }}>{sold ? 'Sold' : 'Unsold'}</Box>
+      <Box sx={{ ...displayType, fontSize: { xs: '3.5rem', sm: '5rem', md: '6.5rem' } }}>{sold ? 'Sold' : 'Unsold'}</Box>
       <Typography sx={{ fontSize: { xs: '1rem', sm: '1.25rem' }, fontWeight: 500 }}>
         {sold
           ? `${lot.item} goes to ${lot.sold_to_name} for ${lot.price}`
@@ -191,7 +183,7 @@ export function Rostrum({ session, lot }: Props) {
             <Typography
               id="lot-on-the-block"
               component="h2"
-              sx={{ ...display, fontSize: { xs: '2.75rem', sm: '4rem', lg: '5.25rem' }, overflowWrap: 'anywhere' }}
+              sx={{ ...displayType, fontSize: { xs: '2.75rem', sm: '4rem', lg: '5.25rem' }, overflowWrap: 'anywhere' }}
             >
               {lot.item}
             </Typography>
@@ -203,11 +195,8 @@ export function Rostrum({ session, lot }: Props) {
               data-figure
               aria-label={`Highest bid ${price}`}
               sx={{
-                ...figure,
-                fontWeight: 500,
-                fontSize: { xs: '4rem', sm: '5.5rem', lg: '7rem' },
-                lineHeight: 0.85,
-                letterSpacing: '-0.05em',
+                ...figureType(),
+                fontSize: { xs: '4.5rem', sm: '6.5rem', lg: '8.5rem' },
                 color: price > 0 ? 'primary.main' : 'text.disabled',
                 transition: 'color 300ms ease',
               }}

@@ -4,6 +4,7 @@ import { TONE_COLOR, describeCall } from '../../liveGame'
 import { fadeUp, ripple } from '../../motion'
 import { initials } from '../../replay'
 import type { OwnedItem, RosterEntry, SessionBid } from '../../types'
+import { displayType, figureType, voiceType } from '../../theme/type'
 
 function ItemTag({ item }: { item: OwnedItem }) {
   return (
@@ -39,10 +40,11 @@ export function Monogram({ name, active }: { name: string; active: boolean }) {
         borderRadius: '50%',
         display: 'grid',
         placeItems: 'center',
-        fontFamily: (t) => t.typography.h1.fontFamily,
-        fontWeight: 800,
-        fontSize: '0.8125rem',
-        letterSpacing: '0.02em',
+        ...displayType,
+        fontStretch: '100%',
+        fontSize: '0.875rem',
+        letterSpacing: '0.01em',
+        lineHeight: 1,
         bgcolor: active ? 'primary.main' : 'action.selected',
         color: active ? 'primary.contrastText' : 'text.primary',
         transition: 'background-color 300ms ease',
@@ -111,9 +113,9 @@ function Seat({ entry, startBudget, leading, followed, call, waiting, onFollow, 
       </Stack>
 
       <Stack spacing={0.75}>
-        <Typography data-figure sx={{ typography: 'caption', fontSize: '1.375rem', fontWeight: 500, lineHeight: 1 }}>
+        <Typography data-figure sx={{ ...figureType(), fontSize: '2.25rem' }}>
           {budget}
-          <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.75rem', ml: 0.75 }}>
+          <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.75rem', fontWeight: 400, letterSpacing: 0, ml: 0.75 }}>
             of {startBudget} pts left
           </Box>
         </Typography>
@@ -150,7 +152,7 @@ function Seat({ entry, startBudget, leading, followed, call, waiting, onFollow, 
                 component="q"
                 variant="body2"
                 sx={{
-                  fontStyle: 'italic',
+                  ...voiceType,
                   color: 'text.secondary',
                   display: '-webkit-box',
                   WebkitLineClamp: 3,

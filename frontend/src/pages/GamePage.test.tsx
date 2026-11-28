@@ -134,7 +134,7 @@ describe('GamePage', () => {
   it('follows the running auction and polls the session bids', () => {
     setup([liveSession()], liveBids)
     renderWithProviders(<GamePage />)
-    expect(screen.getByText('live')).toBeInTheDocument()
+    expect(screen.getByText('Evening match · Live')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Golem Core' })).toBeInTheDocument()
     expect(screen.getByLabelText('Highest bid 120')).toBeInTheDocument()
     expect(screen.getByRole('listitem', { name: 'Aurelia, leading' })).toHaveTextContent('Need it.')

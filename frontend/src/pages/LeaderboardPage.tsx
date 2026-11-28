@@ -3,6 +3,7 @@ import { Alert, Box, Stack, Typography } from '@mui/material'
 
 import { apiErrorMessage, useGameSessions } from '../api/hooks'
 import { DataTable, type Column } from '../components/DataTable'
+import { PageHeader } from '../components/PageHeader'
 import { Panel } from '../components/Panel'
 import { buildLeaderboard, type LeaderboardRow } from '../leaderboard'
 import { pluralize } from '../plural'
@@ -99,15 +100,11 @@ export function LeaderboardPage() {
 
   return (
     <Stack spacing={3}>
-      <Stack spacing={1}>
-        <Typography variant="h3" component="h1">
-          Leaderboard
-        </Typography>
-        <Typography sx={{ color: 'text.secondary', maxWidth: '60ch' }}>
-          Every finished game counts. Agents rank by games won, then win rate, then average finish. Open a finish
-          to replay that game following the agent.
-        </Typography>
-      </Stack>
+      <PageHeader
+        title="Leaderboard"
+        eyebrow="All finished games"
+        lead="Every finished game counts. Agents rank by games won, then win rate, then average finish. Open a finish to replay that game following the agent."
+      />
 
       {isError && <Alert severity="error">{apiErrorMessage(error)}</Alert>}
 

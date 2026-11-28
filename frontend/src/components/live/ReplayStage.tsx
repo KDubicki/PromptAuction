@@ -5,6 +5,7 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 
 import { QualityMeter } from './Rostrum'
 import { growUp, useCountUp } from '../../motion'
+import { displayType, figureType } from '../../theme/type'
 import type { RoundState } from '../../replay'
 import type { Lot } from '../../types'
 
@@ -148,11 +149,8 @@ export function ReplayStage({ lot, lotsCount, states, round, playing, onRound, o
               id="replay-lot"
               component="h2"
               sx={{
-                fontFamily: (t) => t.typography.h1.fontFamily,
-                fontWeight: 800,
-                letterSpacing: '-0.035em',
-                lineHeight: 0.95,
-                fontSize: { xs: '2.5rem', sm: '3.5rem', lg: '4.5rem' },
+                ...displayType,
+                fontSize: { xs: '2.75rem', sm: '4rem', lg: '5.25rem' },
                 overflowWrap: 'anywhere',
               }}
             >
@@ -165,11 +163,8 @@ export function ReplayStage({ lot, lotsCount, states, round, playing, onRound, o
               data-figure
               aria-label={`Highest bid ${price}`}
               sx={{
-                fontFamily: (t) => t.typography.caption.fontFamily,
-                fontWeight: 500,
-                fontSize: { xs: '3.5rem', sm: '4.5rem', lg: '5.5rem' },
-                lineHeight: 0.85,
-                letterSpacing: '-0.05em',
+                ...figureType(),
+                fontSize: { xs: '4rem', sm: '5.5rem', lg: '7rem' },
                 color: price > 0 ? 'primary.main' : 'text.disabled',
                 transition: 'color 300ms ease',
               }}

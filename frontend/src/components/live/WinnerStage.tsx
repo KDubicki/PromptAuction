@@ -2,6 +2,7 @@ import { Box, Card, Stack, Typography } from '@mui/material'
 
 import { Figure } from '../Figure'
 import { fadeUp, useCountUp } from '../../motion'
+import { displayType } from '../../theme/type'
 import type { GameSession } from '../../types'
 
 function names(list: string[]): string {
@@ -32,11 +33,8 @@ export function WinnerStage({ session }: { session: GameSession }) {
           id="winner"
           component="h2"
           sx={{
-            fontFamily: (t) => t.typography.h1.fontFamily,
-            fontWeight: 800,
-            letterSpacing: '-0.035em',
-            lineHeight: 0.95,
-            fontSize: { xs: '3rem', sm: '4.5rem', md: '6rem' },
+            ...displayType,
+            fontSize: { xs: '3.25rem', sm: '5rem', md: '7rem' },
             color: 'primary.main',
             overflowWrap: 'anywhere',
             animation: 'curtain 900ms cubic-bezier(0.7, 0, 0.2, 1) both',

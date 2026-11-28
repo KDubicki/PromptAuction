@@ -1,14 +1,4 @@
-/* Fonts are bundled, not fetched — the container serves the app offline. */
-@import '@fontsource/archivo/400.css';
-@import '@fontsource/archivo/600.css';
-@import '@fontsource/archivo/700.css';
-@import '@fontsource/archivo/800.css';
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/400-italic.css';
-@import '@fontsource/ibm-plex-sans/500.css';
-@import '@fontsource/ibm-plex-sans/600.css';
-@import '@fontsource/ibm-plex-mono/400.css';
-@import '@fontsource/ibm-plex-mono/500.css';
+/* Fonts load from Google Fonts in index.html; the stacks in theme/tokens.ts fall back if they can't. */
 
 * {
   box-sizing: border-box;

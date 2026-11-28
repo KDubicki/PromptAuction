@@ -13,6 +13,7 @@ import { ReplayStage } from '../components/live/ReplayStage'
 import { RoomTranscript } from '../components/live/RoomTranscript'
 import { Rostrum } from '../components/live/Rostrum'
 import { WinnerStage } from '../components/live/WinnerStage'
+import { PageHeader } from '../components/PageHeader'
 import { SessionStandings } from '../components/SessionStandings'
 import { latestCalls, pickSession, watchableSessions } from '../liveGame'
 import { agentDiary, bidsOfLot, callsUpTo, rosterBefore, roundStates } from '../replay'
@@ -332,27 +333,12 @@ export function GamePage() {
 
   return (
     <Stack spacing={3}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        sx={{ justifyContent: 'space-between', alignItems: { sm: 'flex-end' }, gap: 2 }}
-      >
-        <Stack spacing={0.5}>
-          <Typography variant="h3" component="h1">
-            Live game
-          </Typography>
-          {session && (
-            <Typography sx={{ color: 'text.secondary' }}>
-              {session.name},{' '}
-              <Box
-                component="span"
-                sx={{ color: session.status === 'running' ? 'secondary.main' : 'text.secondary', fontWeight: 600 }}
-              >
-                {STATUS_LABEL[session.status].toLowerCase()}
-              </Box>
-            </Typography>
-          )}
-        </Stack>
-        {session && (
+      <PageHeader
+        title="Live game"
+        eyebrow={session ? `${session.name} · ${STATUS_LABEL[session.status]}` : undefined}
+        eyebrowColor={session?.status === 'running' ? 'secondary.main' : 'text.secondary'}
+        actions={
+          session && (
           <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
             <CopyViewLink sessionId={session.id} />
             {watchable.length > 1 && (
@@ -372,8 +358,9 @@ export function GamePage() {
               </TextField>
             )}
           </Stack>
-        )}
-      </Stack>
+          )
+        }
+      />
 
       {liveElsewhere && (
         <Alert

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, Box, Button, Stack, Typography } from '@mui/material'
 
 import { GoogleFormSourcePanel } from './GoogleFormSourcePanel'
+import { PageHeader } from './PageHeader'
 import { Panel } from './Panel'
 import { PlayersPanel } from './PlayersPanel'
 import { SessionRoster } from './SessionRoster'
@@ -109,14 +110,11 @@ export function AdminPanel() {
 
   return (
     <Stack spacing={3}>
-      <Stack spacing={1}>
-        <Typography variant="h3" component="h1">
-          Admin
-        </Typography>
-        <Typography sx={{ color: 'text.secondary', maxWidth: '60ch' }}>
-          Create a session, add players, and start it. Each player bids with the prompt version they had when the session started.
-        </Typography>
-      </Stack>
+      <PageHeader
+        title="Admin"
+        eyebrow="Run the auction"
+        lead="Create a session, add players, and start it. Each player bids with the prompt version they had when the session started."
+      />
 
       <SessionsPanel selectedId={selected?.id ?? null} onSelect={setChosenId} />
       {selected && <SessionRoster session={selected} />}

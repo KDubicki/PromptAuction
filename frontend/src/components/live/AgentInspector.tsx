@@ -11,6 +11,7 @@ import { buildAgentView, callsOf, sameCall } from '../../agentView'
 import { TONE_COLOR, describeCall, formatSeconds } from '../../liveGame'
 import { fadeUp } from '../../motion'
 import type { GameSession, SessionBid } from '../../types'
+import { displayType, figureType, voiceType } from '../../theme/type'
 
 interface Props {
   session: GameSession
@@ -156,7 +157,7 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
               {call.reason && (
                 <Typography
                   component="blockquote"
-                  sx={{ m: 0, mt: 1, pl: 2, borderLeft: 3, borderColor: 'divider', fontStyle: 'italic', fontSize: '1.125rem' }}
+                  sx={{ m: 0, mt: 1, pl: 2, borderLeft: 3, borderColor: 'divider', ...voiceType, fontSize: '1.125rem' }}
                 >
                   {call.reason}
                 </Typography>
@@ -171,7 +172,7 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
             <Section title="What it saw" delay={80}>
               <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 2, display: 'grid', gap: 1.5 }}>
                 <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', alignItems: 'baseline' }}>
-                  <Typography sx={{ fontFamily: (t) => t.typography.h1.fontFamily, fontWeight: 800, fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
+                  <Typography sx={{ ...displayType, fontSize: '2rem' }}>
                     {view.state.lot.item}
                   </Typography>
                   <Typography variant="caption" data-figure sx={{ color: 'text.secondary' }}>
@@ -188,7 +189,7 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
                     <Typography variant="overline" sx={{ color: 'text.secondary', display: 'block' }}>
                       Highest bid
                     </Typography>
-                    <Typography data-figure sx={{ typography: 'caption', fontSize: '2rem', fontWeight: 500, lineHeight: 1, color: view.state.auction.highest_bid > 0 ? 'primary.main' : 'text.disabled' }}>
+                    <Typography data-figure sx={{ ...figureType(), fontSize: '3rem', color: view.state.auction.highest_bid > 0 ? 'primary.main' : 'text.disabled' }}>
                       {view.state.auction.highest_bid}
                     </Typography>
                   </Box>
@@ -205,9 +206,9 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
 
             <Section title="Its position" delay={140}>
               <Stack direction="row" sx={{ gap: 3, flexWrap: 'wrap', alignItems: 'baseline' }}>
-                <Typography data-figure sx={{ typography: 'caption', fontSize: '1.5rem', fontWeight: 500 }}>
+                <Typography data-figure sx={{ ...figureType(), fontSize: '2.25rem', lineHeight: 1 }}>
                   {view.me.budget}
-                  <Box component="span" sx={{ fontSize: '0.75rem', color: 'text.secondary', ml: 0.75 }}>
+                  <Box component="span" sx={{ fontSize: '0.75rem', fontWeight: 400, letterSpacing: 0, color: 'text.secondary', ml: 0.75 }}>
                     pts to spend
                   </Box>
                 </Typography>
