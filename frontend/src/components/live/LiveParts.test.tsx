@@ -296,12 +296,51 @@ describe('LotBoard filters', () => {
 })
 
 describe('WinnerStage', () => {
-  it('crowns the winner with their figures', () => {
+  it('crowns the winner with their figures and puts the top places on a podium', () => {
     render(<WinnerStage session={liveSession({ status: 'completed', auction: null })} />)
     expect(screen.getByRole('heading', { name: 'Aurelia wins' })).toBeInTheDocument()
     expect(screen.getByText('Auction closed, 1 of 3 lots sold')).toBeInTheDocument()
     expect(screen.getByText('of 2')).toBeInTheDocument()
-    expect(within(screen.getByRole('list', { name: 'Runners-up' })).getByText('Kestrel')).toBeInTheDocument()
+
+    const podium = within(screen.getByRole('list', { name: 'Podium' })).getAllByRole('listitem')
+    expect(podium.map((place) => place.textContent)).toEqual(['Aurelia1 item · q 51', 'Kestrel0 items · q 02'])
+    expect(screen.queryByRole('list', { name: 'Rest of the field' })).not.toBeInTheDocument()
+  })
+
+  it('sums up the session and lists everyone off the podium', () => {
+    const session = liveSession({
+      status: 'completed',
+      auction: null,
+      lots: [
+        lot({ number: 1, status: 'sold', sold_to_name: 'Kestrel', price: 40 }),
+        lot({ number: 2, item: 'Golem Core', status: 'sold', sold_to_name: 'Aurelia', price: 110 }),
+        lot({ number: 3, status: 'unsold' }),
+      ],
+      standings: [
+        { rank: 2, player_ref: 'p2', name: 'Kestrel', unique_required: 1, quality: 9, budget: 960 },
+        { rank: 1, player_ref: 'p1', name: 'Aurelia', unique_required: 2, quality: 14, budget: 890 },
+        { rank: 4, player_ref: 'p4', name: 'Orrin', unique_required: 0, quality: 0, budget: 1000 },
+        { rank: 3, player_ref: 'p3', name: 'Magpie', unique_required: 0, quality: 0, budget: 1000 },
+      ],
+    })
+    render(<WinnerStage session={session} />)
+
+    const podium = within(screen.getByRole('list', { name: 'Podium' })).getAllByRole('listitem')
+    expect(podium.map((place) => within(place).getByText(/^[A-Z][a-z]+$/).textContent)).toEqual(['Aurelia', 'Kestrel', 'Magpie'])
+    const field = screen.getByRole('list', { name: 'Rest of the field' })
+    expect(within(field).getByText('Orrin')).toBeInTheDocument()
+    expect(within(field).getByText('04')).toBeInTheDocument()
+
+    expect(screen.getByText('Lots sold')).toBeInTheDocument()
+    expect(screen.getByText('150')).toBeInTheDocument()
+    expect(screen.getByText('75')).toBeInTheDocument()
+    expect(screen.getByText('Golem Core to Aurelia')).toBeInTheDocument()
+  })
+
+  it('shows blanks for the prices when nothing sold', () => {
+    const session = liveSession({ status: 'completed', auction: null, lots: [lot({ number: 1, status: 'unsold' })] })
+    render(<WinnerStage session={session} />)
+    expect(screen.getAllByText('—')).toHaveLength(2)
   })
 
   it('shares the win on a tie and copes with no standings', () => {
