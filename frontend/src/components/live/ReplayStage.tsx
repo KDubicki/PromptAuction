@@ -3,7 +3,7 @@ import type { Theme } from '@mui/material/styles'
 import PauseIcon from '@mui/icons-material/Pause'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 
-import { QualityMeter } from './Rostrum'
+import { LotTerms, QualityMeter } from './Rostrum'
 import { growUp, useCountUp } from '../../motion'
 import { displayType, figureType } from '../../theme/type'
 import type { RoundState } from '../../replay'
@@ -135,9 +135,7 @@ export function ReplayStage({ lot, lotsCount, states, round, playing, onRound, o
           <Typography variant="overline" data-figure sx={{ color: 'text.secondary' }}>
             Replay, lot {lot.number} of {lotsCount}
           </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 600, color: lot.required ? 'text.primary' : 'text.secondary' }}>
-            {lot.required ? 'Required, counts toward winning' : 'Not required, counts for nothing'}
-          </Typography>
+          <LotTerms required={lot.required} />
         </Stack>
 
         <Stack

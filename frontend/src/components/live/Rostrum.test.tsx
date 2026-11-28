@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Rostrum } from './Rostrum'
-import { lot, liveSession } from '../../test/liveFixtures'
+import { bid, lot, liveSession } from '../../test/liveFixtures'
 
 describe('Rostrum', () => {
   afterEach(() => {
@@ -14,7 +14,8 @@ describe('Rostrum', () => {
     render(<Rostrum session={session} lot={session.lots[1]} />)
     expect(screen.getByRole('heading', { name: 'Golem Core' })).toBeInTheDocument()
     expect(screen.getByText('Lot 2 of 3')).toBeInTheDocument()
-    expect(screen.getByText('Required, counts toward winning')).toBeInTheDocument()
+    expect(screen.getByText('Required')).toBeInTheDocument()
+    expect(screen.getByText('Counts toward winning')).toBeInTheDocument()
     expect(screen.getByRole('meter', { name: 'Quality' })).toHaveAttribute('aria-valuenow', '5')
     expect(screen.getByText('Round 3 of 5')).toBeInTheDocument()
     expect(screen.getByLabelText('Highest bid 120')).toHaveTextContent('120')
@@ -34,7 +35,9 @@ describe('Rostrum', () => {
     render(<Rostrum session={session} lot={session.lots[2]} />)
     expect(screen.getByText('Final round, 5 of 5')).toBeInTheDocument()
     expect(screen.getByText('No bids yet')).toBeInTheDocument()
-    expect(screen.getByText('Not required, counts for nothing')).toBeInTheDocument()
+    expect(screen.getByText('Not required')).toBeInTheDocument()
+    expect(screen.getByText('Counts for nothing')).toBeInTheDocument()
+    expect(screen.getByText('Last call')).toBeInTheDocument()
     expect(screen.getByText('Lot 2, Golem Core, went unsold.')).toBeInTheDocument()
   })
 
@@ -79,5 +82,37 @@ describe('Rostrum', () => {
     render(<Rostrum session={session} lot={session.lots[2]} />)
     expect(screen.queryByText(/Round/)).not.toBeInTheDocument()
     expect(screen.getByText('No bids yet')).toBeInTheDocument()
+  })
+
+  it('tells how the price moved, how the last round went and how many rounds are left', () => {
+    const session = liveSession()
+    const bids = [
+      bid({ lot_number: 2, round: 1, outcome: 'leading', bid: 100 }),
+      bid({ lot_number: 2, round: 2, outcome: 'leading', bid: 120 }),
+      bid({ lot_number: 2, round: 2, player_ref: 'p2', player_id: 'Kestrel', outcome: 'pass', bid: null }),
+    ]
+    render(<Rostrum session={session} lot={session.lots[1]} bids={bids} />)
+
+    expect(screen.getByText('Up 20 in round 2')).toBeInTheDocument()
+    expect(screen.getByText('Round 2: 1 bid · 1 pass')).toBeInTheDocument()
+    expect(screen.getByText('2 rounds left')).toBeInTheDocument()
+  })
+
+  it('names silent agents in the round tally', () => {
+    const session = liveSession()
+    const bids = [
+      bid({ lot_number: 2, round: 1, outcome: 'pass', bid: null }),
+      bid({ lot_number: 2, round: 1, player_ref: 'p2', outcome: 'pass', bid: null }),
+      bid({ lot_number: 2, round: 1, player_ref: 'p3', outcome: null, bid: null }),
+    ]
+    render(<Rostrum session={session} lot={session.lots[1]} bids={bids} />)
+
+    expect(screen.getByText('Round 1: 0 bids · 2 passes · 1 no answer')).toBeInTheDocument()
+  })
+
+  it('sets the lot number as a watermark', () => {
+    const session = liveSession()
+    const { container } = render(<Rostrum session={session} lot={session.lots[1]} />)
+    expect(container.querySelector('[aria-hidden="true"][data-figure]')).toHaveTextContent('02')
   })
 })

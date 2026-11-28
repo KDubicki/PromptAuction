@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { Box, Card, Stack, Typography } from '@mui/material'
 
 import { useCountUp } from '../../motion'
-import { displayType, figureType } from '../../theme/type'
-import type { GameSession, Lot } from '../../types'
+import { pluralize } from '../../plural'
+import { lastRoundTally, priceStory } from '../../replay'
+import { displayType, figureType, weights } from '../../theme'
+import type { GameSession, Lot, SessionBid } from '../../types'
 
 const SOLD_BANNER_MS = 5000
-
 
 /** Ten segments, one per quality point. */
 export function QualityMeter({ quality }: { quality: number }) {
@@ -40,26 +41,60 @@ export function QualityMeter({ quality }: { quality: number }) {
   )
 }
 
-/** One mark per round; the current one is lit, the ones behind it are spent. */
+/** Whether a lot counts: a tag for the glance, and what it means for the reader. */
+export function LotTerms({ required }: { required: boolean }) {
+  return (
+    <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+      <Typography
+        variant="overline"
+        sx={{
+          px: 0.75,
+          borderRadius: 0.5,
+          border: 1,
+          borderStyle: required ? 'solid' : 'dashed',
+          borderColor: required ? 'text.primary' : 'text.disabled',
+          color: required ? 'text.primary' : 'text.secondary',
+        }}
+      >
+        {required ? 'Required' : 'Not required'}
+      </Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        {required ? 'Counts toward winning' : 'Counts for nothing'}
+      </Typography>
+    </Stack>
+  )
+}
+
+/**
+ * The rounds as a track across the full width: spent rounds dim, the current
+ * one lit, the final one in red so the room knows it is the last call.
+ */
 function RoundTrack({ current, max }: { current: number; max: number }) {
   const final = current === max
+  const left = max - current
   return (
-    <Stack spacing={0.75} sx={{ alignItems: { sm: 'flex-end' } }}>
-      <Typography variant="overline" data-figure sx={{ color: final ? 'error.main' : 'text.secondary' }}>
-        {final ? `Final round, ${current} of ${max}` : `Round ${current} of ${max}`}
-      </Typography>
-      <Stack direction="row" aria-hidden sx={{ gap: '4px', flexWrap: 'wrap', maxWidth: 260 }}>
+    <Stack spacing={1}>
+      <Stack direction="row" aria-hidden sx={{ gap: { xs: '3px', sm: '4px' } }}>
         {Array.from({ length: max }, (_, i) => (
           <Box
             key={i}
             sx={{
-              width: max > 20 ? 6 : 16,
-              height: 4,
+              flex: 1,
+              height: 6,
               borderRadius: '2px',
-              bgcolor: i + 1 < current ? 'text.disabled' : i + 1 === current ? (final ? 'error.main' : 'secondary.main') : 'divider',
+              bgcolor:
+                i + 1 < current ? 'text.disabled' : i + 1 === current ? (final ? 'error.main' : 'secondary.main') : 'divider',
             }}
           />
         ))}
+      </Stack>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 2 }}>
+        <Typography variant="overline" data-figure sx={{ color: final ? 'error.main' : 'text.secondary' }}>
+          {final ? `Final round, ${current} of ${max}` : `Round ${current} of ${max}`}
+        </Typography>
+        <Typography variant="overline" data-figure sx={{ color: final ? 'error.main' : 'text.secondary' }}>
+          {final ? 'Last call' : `${pluralize(left, 'round')} left`}
+        </Typography>
       </Stack>
     </Stack>
   )
@@ -77,7 +112,7 @@ function SoldBanner({ lot }: { lot: Lot }) {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 1,
+        gap: 1.5,
         textAlign: 'center',
         px: 2,
         bgcolor: sold ? 'primary.main' : 'background.paper',
@@ -89,11 +124,9 @@ function SoldBanner({ lot }: { lot: Lot }) {
         },
       }}
     >
-      <Box sx={{ ...displayType, fontSize: { xs: '3.5rem', sm: '5rem', md: '6.5rem' } }}>{sold ? 'Sold' : 'Unsold'}</Box>
-      <Typography sx={{ fontSize: { xs: '1rem', sm: '1.25rem' }, fontWeight: 500 }}>
-        {sold
-          ? `${lot.item} goes to ${lot.sold_to_name} for ${lot.price}`
-          : `Nobody bid on ${lot.item}`}
+      <Box sx={{ ...displayType, fontSize: { xs: '4.5rem', sm: '7rem', md: '9rem' } }}>{sold ? 'Sold' : 'Unsold'}</Box>
+      <Typography sx={{ fontSize: { xs: '1.125rem', sm: '1.5rem' }, fontWeight: weights.thin }}>
+        {sold ? `${lot.item} goes to ${lot.sold_to_name} for ${lot.price}` : `Nobody bid on ${lot.item}`}
       </Typography>
     </Box>
   )
@@ -132,19 +165,32 @@ function LastResult({ lot }: { lot: Lot }) {
   )
 }
 
+/** One line on how hot the room was in the last settled round. */
+function tallyLine(lotBids: SessionBid[]): string | null {
+  const tally = lastRoundTally(lotBids)
+  if (!tally) return null
+  const parts = [pluralize(tally.bids, 'bid'), `${tally.passes} ${tally.passes === 1 ? 'pass' : 'passes'}`]
+  if (tally.silent > 0) parts.push(`${tally.silent} no answer`)
+  return `Round ${tally.round}: ${parts.join(' · ')}`
+}
+
 interface Props {
   session: GameSession
   lot: Lot
+  /** Calls made on this lot so far; they tell how the price moved. */
+  bids?: SessionBid[]
 }
 
 /** The lot on the block and the price it stands at: what everyone in the room watches. */
-export function Rostrum({ session, lot }: Props) {
+export function Rostrum({ session, lot, bids = [] }: Props) {
   const auction = session.auction
   const closed = useClosedLot(session, lot.number)
   const previous = session.lots.find((l) => l.number === lot.number - 1 && l.status !== 'pending') ?? null
   const price = auction?.highest_bid ?? 0
   const shownPrice = useCountUp(price)
   const leader = auction?.leader_name ?? null
+  const story = price > 0 ? priceStory(bids) : null
+  const tally = tallyLine(bids)
 
   return (
     <Card
@@ -156,47 +202,60 @@ export function Rostrum({ session, lot }: Props) {
         {closed && <SoldBanner lot={closed} />}
       </Box>
 
-      <Stack spacing={{ xs: 3, sm: 4 }} sx={{ px: { xs: 2, sm: 4 }, py: { xs: 2.5, sm: 4 } }}>
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          sx={{ justifyContent: 'space-between', gap: 2, alignItems: { sm: 'flex-start' } }}
-        >
-          <Stack spacing={0.5}>
-            <Typography variant="overline" data-figure sx={{ color: 'text.secondary' }}>
-              Lot {lot.number} of {session.lots.length}
-            </Typography>
-            <Typography
-              variant="body2"
-              sx={{ fontWeight: 600, color: lot.required ? 'text.primary' : 'text.secondary' }}
-            >
-              {lot.required ? 'Required, counts toward winning' : 'Not required, counts for nothing'}
-            </Typography>
-          </Stack>
-          {auction && <RoundTrack current={auction.current_round} max={session.settings.max_rounds} />}
+      {/* The lot number as a watermark: position in the run, set big enough to read across a room. */}
+      <Box
+        aria-hidden
+        data-figure
+        sx={{
+          ...figureType(weights.hair),
+          position: 'absolute',
+          // Behind the heavy lot name on wide screens, clear of the price; top right on a phone, where the price sits below.
+          top: { xs: -12, md: -40 },
+          right: { xs: -8, md: 'auto' },
+          left: { md: -16 },
+          fontSize: { xs: '10rem', md: '18rem', lg: '22rem' },
+          color: 'text.primary',
+          opacity: 0.05,
+          pointerEvents: 'none',
+          userSelect: 'none',
+        }}
+      >
+        {String(lot.number).padStart(2, '0')}
+      </Box>
+
+      <Stack spacing={{ xs: 3, sm: 4 }} sx={{ position: 'relative', px: { xs: 2, sm: 4, lg: 5 }, py: { xs: 2.5, sm: 4 } }}>
+        <Stack direction="row" sx={{ alignItems: 'center', gap: { xs: 1.5, sm: 2.5 }, flexWrap: 'wrap' }}>
+          <Typography variant="overline" data-figure sx={{ color: 'text.secondary' }}>
+            Lot {lot.number} of {session.lots.length}
+          </Typography>
+          <LotTerms required={lot.required} />
         </Stack>
 
         <Stack
           direction={{ xs: 'column', md: 'row' }}
           sx={{ justifyContent: 'space-between', alignItems: { md: 'flex-end' }, gap: { xs: 3, md: 6 } }}
         >
-          <Stack spacing={2} sx={{ minWidth: 0 }}>
+          <Stack spacing={{ xs: 2, sm: 3 }} sx={{ minWidth: 0 }}>
             <Typography
               id="lot-on-the-block"
               component="h2"
-              sx={{ ...displayType, fontSize: { xs: '2.75rem', sm: '4rem', lg: '5.25rem' }, overflowWrap: 'anywhere' }}
+              sx={{ ...displayType, fontSize: { xs: '3rem', sm: '4.5rem', lg: '6rem', xl: '7.5rem' }, overflowWrap: 'anywhere' }}
             >
               {lot.item}
             </Typography>
             <QualityMeter quality={lot.quality} />
           </Stack>
 
-          <Stack spacing={1} sx={{ alignItems: { md: 'flex-end' }, flexShrink: 0 }}>
+          <Stack spacing={1.25} sx={{ alignItems: { md: 'flex-end' }, flexShrink: 0, textAlign: { md: 'right' } }}>
+            <Typography variant="overline" sx={{ color: 'text.secondary' }}>
+              Highest bid
+            </Typography>
             <Box
               data-figure
               aria-label={`Highest bid ${price}`}
               sx={{
                 ...figureType(),
-                fontSize: { xs: '4.5rem', sm: '6.5rem', lg: '8.5rem' },
+                fontSize: { xs: '5rem', sm: '7rem', lg: '9rem', xl: '10rem' },
                 color: price > 0 ? 'primary.main' : 'text.disabled',
                 transition: 'color 300ms ease',
               }}
@@ -204,12 +263,12 @@ export function Rostrum({ session, lot }: Props) {
               {shownPrice}
             </Box>
             <Typography
-              sx={{ fontSize: { xs: '1.125rem', sm: '1.25rem' }, color: leader ? 'text.primary' : 'text.secondary' }}
+              sx={{ fontSize: { xs: '1.125rem', sm: '1.375rem' }, color: leader ? 'text.primary' : 'text.secondary' }}
             >
               {leader ? (
                 <>
                   held by{' '}
-                  <Box component="strong" sx={{ color: 'primary.main', fontWeight: 600 }}>
+                  <Box component="strong" sx={{ color: 'primary.main', fontWeight: weights.heavy }}>
                     {leader}
                   </Box>
                 </>
@@ -217,8 +276,24 @@ export function Rostrum({ session, lot }: Props) {
                 'No bids yet'
               )}
             </Typography>
+            {story && (
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                {story}
+              </Typography>
+            )}
           </Stack>
         </Stack>
+
+        {auction && (
+          <Stack spacing={1}>
+            <RoundTrack current={auction.current_round} max={session.settings.max_rounds} />
+            {tally && (
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                {tally}
+              </Typography>
+            )}
+          </Stack>
+        )}
 
         {previous && (
           <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}>

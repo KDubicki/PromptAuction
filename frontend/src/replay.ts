@@ -36,6 +36,43 @@ export function roundStates(lotBids: SessionBid[]): RoundState[] {
   return states
 }
 
+const BID_OUTCOMES = new Set(['leading', 'outbid', 'not_higher', 'over_budget'])
+
+export interface RoundTally {
+  round: number
+  bids: number
+  passes: number
+  /** No reply, or a reply without a usable bid. */
+  silent: number
+}
+
+/** How the latest settled round of a lot went: who bid, who passed, who said nothing usable. */
+export function lastRoundTally(lotBids: SessionBid[]): RoundTally | null {
+  const round = roundsPlayed(lotBids)
+  if (round === 0) return null
+  const tally: RoundTally = { round, bids: 0, passes: 0, silent: 0 }
+  for (const call of lotBids) {
+    if (call.round !== round) continue
+    if (call.outcome === 'pass') tally.passes++
+    else if (call.won || BID_OUTCOMES.has(call.outcome ?? '')) tally.bids++
+    else tally.silent++
+  }
+  return tally
+}
+
+/** How the price got where it is: the round it last moved in, and by how much. */
+export function priceStory(lotBids: SessionBid[]): string | null {
+  const states = roundStates(lotBids)
+  const lastRaise = [...states].reverse().find((s) => s.raised)
+  if (!lastRaise) return null
+  const before = states.find((s) => s.round === lastRaise.round - 1)?.price ?? 0
+  const move =
+    before === 0
+      ? `Opened at ${lastRaise.price} in round ${lastRaise.round}`
+      : `Up ${lastRaise.price - before} in round ${lastRaise.round}`
+  return states[states.length - 1].round > lastRaise.round ? `${move}, unchanged since` : move
+}
+
 /** Each agent's latest call on the lot, up to and including a round. */
 export function callsUpTo(lotBids: SessionBid[], round: number): Map<string, SessionBid> {
   const latest = new Map<string, SessionBid>()

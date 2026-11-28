@@ -97,7 +97,7 @@ describe('ReplayStage', () => {
     render(<ReplayStage lot={lots[1]} lotsCount={4} states={[]} round={0} playing={false} onRound={vi.fn()} onTogglePlay={vi.fn()} />)
     expect(screen.getByRole('status')).toHaveTextContent('Unsold, nobody bid')
     expect(screen.getByText('No bids yet')).toBeInTheDocument()
-    expect(screen.getByText('Not required, counts for nothing')).toBeInTheDocument()
+    expect(screen.getByText('Counts for nothing')).toBeInTheDocument()
   })
 
   it('labels a round where nobody had bid yet', () => {

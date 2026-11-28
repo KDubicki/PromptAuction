@@ -6,6 +6,8 @@ import {
   bidsOfLot,
   callsUpTo,
   initials,
+  lastRoundTally,
+  priceStory,
   rosterBefore,
   roundStates,
   roundsPlayed,
@@ -104,5 +106,46 @@ describe('initials', () => {
     expect(initials('Kamil-TEST')).toBe('KT')
     expect(initials('Aurelia')).toBe('AU')
     expect(initials('wren the bold')).toBe('WT')
+  })
+})
+
+describe('lastRoundTally', () => {
+  it('counts bids, passes and silent agents in the latest settled round', () => {
+    const lotBids = [
+      bid({ round: 1, outcome: 'leading' }),
+      bid({ round: 2, player_ref: 'p1', outcome: 'leading', bid: 30 }),
+      bid({ round: 2, player_ref: 'p2', outcome: 'outbid', bid: 20 }),
+      bid({ round: 2, player_ref: 'p3', outcome: 'pass', bid: null }),
+      bid({ round: 2, player_ref: 'p4', outcome: null, bid: null, failure: 'no_reply' }),
+      bid({ round: 2, player_ref: 'p5', outcome: 'over_budget', bid: 9000 }),
+    ]
+    expect(lastRoundTally(lotBids)).toEqual({ round: 2, bids: 3, passes: 1, silent: 1 })
+  })
+
+  it('counts a winning call as a bid', () => {
+    expect(lastRoundTally([bid({ round: 1, outcome: 'won', won: true })])).toEqual({ round: 1, bids: 1, passes: 0, silent: 0 })
+  })
+
+  it('has nothing to say before the first round settles', () => {
+    expect(lastRoundTally([])).toBeNull()
+  })
+})
+
+describe('priceStory', () => {
+  it('tells the opening bid', () => {
+    expect(priceStory([bid({ round: 1, outcome: 'leading', bid: 10 })])).toBe('Opened at 10 in round 1')
+  })
+
+  it('tells the last raise and whether the price has stood since', () => {
+    const raised = [
+      bid({ round: 1, outcome: 'leading', bid: 10 }),
+      bid({ round: 2, player_ref: 'p2', player_id: 'Kestrel', outcome: 'leading', bid: 35 }),
+    ]
+    expect(priceStory(raised)).toBe('Up 25 in round 2')
+    expect(priceStory([...raised, bid({ round: 3, outcome: 'pass', bid: null })])).toBe('Up 25 in round 2, unchanged since')
+  })
+
+  it('has no story before anyone bids', () => {
+    expect(priceStory([bid({ outcome: 'pass', bid: null })])).toBeNull()
   })
 })

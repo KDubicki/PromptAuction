@@ -232,7 +232,7 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
 
       <Box ref={stageRef} sx={{ scrollMarginTop: 80 }}>
         {isLiveView ? (
-          <Rostrum session={session} lot={lot} />
+          <Rostrum session={session} lot={lot} bids={lotBids} />
         ) : (
           <ReplayStage
             lot={lot}
