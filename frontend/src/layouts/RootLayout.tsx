@@ -1,13 +1,15 @@
-import { useMemo, useState, type ElementType } from 'react'
+import { useEffect, useMemo, useState, type ElementType } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import EditNoteIcon from '@mui/icons-material/EditNote'
 import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined'
 import GavelIcon from '@mui/icons-material/Gavel'
 import MenuIcon from '@mui/icons-material/Menu'
+import SearchIcon from '@mui/icons-material/Search'
 import TuneIcon from '@mui/icons-material/Tune'
 import {
   AppBar,
   Box,
+  ButtonBase,
   CssBaseline,
   Drawer,
   IconButton,
@@ -24,6 +26,8 @@ import {
 import { OnTheBlock } from './OnTheBlock'
 import { Wordmark } from './Wordmark'
 import { useGameSessions, usePrompts } from '../api/hooks'
+import { paletteShortcut } from '../commands'
+import { CommandPalette } from '../components/CommandPalette'
 import { LiveIndicator } from '../components/LiveIndicator'
 import { NotifyProvider } from '../components/Notifier'
 import { ThemeSwitch } from '../components/ThemeSwitch'
@@ -63,6 +67,28 @@ export function RootLayout() {
   const theme = useMemo(() => buildTheme(mode), [mode])
   const permanent = useMediaQuery(theme.breakpoints.up('lg'))
   const close = () => setMobileOpen(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const openPalette = () => {
+    setMobileOpen(false)
+    setPaletteOpen(true)
+  }
+
+  // ⌘K or Ctrl K opens the palette from anywhere, and closes it again.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletteOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // A link to a section (/admin#review) lands on it, also when it comes from inside the app.
+  useEffect(() => {
+    if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView?.()
+  }, [location.pathname, location.hash])
 
   const nav = (
     <List component="div" sx={{ px: 1.5, py: 1 }}>
@@ -137,6 +163,36 @@ export function RootLayout() {
         <Wordmark onClick={close} />
         {permanent && <LiveIndicator live={live} />}
       </Stack>
+      <Box sx={{ px: 2, pb: 0.5 }}>
+        <ButtonBase
+          onClick={openPalette}
+          aria-label="Search and jump"
+          sx={{
+            width: '100%',
+            justifyContent: 'flex-start',
+            gap: 1.25,
+            px: 1.5,
+            height: 40,
+            borderRadius: 1,
+            border: 1,
+            borderColor: 'divider',
+            color: 'text.secondary',
+            typography: 'body2',
+            '&:hover': { borderColor: 'text.secondary', color: 'text.primary' },
+          }}
+        >
+          <SearchIcon sx={{ fontSize: 18 }} />
+          <Box component="span" sx={{ flex: 1, textAlign: 'left' }}>
+            Jump to…
+          </Box>
+          <Box
+            component="kbd"
+            sx={{ typography: 'caption', fontSize: '0.6875rem', px: 0.75, borderRadius: 0.5, border: 1, borderColor: 'divider' }}
+          >
+            {paletteShortcut()}
+          </Box>
+        </ButtonBase>
+      </Box>
       {nav}
       {onBlock && (
         <Box sx={{ px: 2, pt: 1.5 }}>
@@ -184,6 +240,9 @@ export function RootLayout() {
               <Wordmark size={1.25} />
               <Box sx={{ flexGrow: 1 }} />
               <LiveIndicator live={live} />
+              <IconButton edge="end" onClick={openPalette} aria-label="Search and jump" color="inherit">
+                <SearchIcon />
+              </IconButton>
             </Toolbar>
           </AppBar>
         )}
@@ -223,6 +282,13 @@ export function RootLayout() {
           </Box>
         </Box>
       </Box>
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        sessions={sessions ?? []}
+        preference={preference}
+        onTheme={setPreference}
+      />
       </NotifyProvider>
     </ThemeProvider>
   )

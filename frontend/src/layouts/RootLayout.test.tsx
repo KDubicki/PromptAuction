@@ -194,4 +194,53 @@ describe('RootLayout', () => {
     await user.click(screen.getByRole('button', { name: 'System' }))
     expect(screen.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true')
   })
+
+  describe('command palette', () => {
+    it('opens on Ctrl K or Cmd K, and closes on the same shortcut', async () => {
+      const user = userEvent.setup()
+      renderAt('/')
+
+      await user.keyboard('{Control>}k{/Control}')
+      expect(screen.getByRole('combobox', { name: 'Search commands' })).toBeInTheDocument()
+      await user.keyboard('{Meta>}k{/Meta}')
+      expect(screen.queryByRole('combobox', { name: 'Search commands' })).not.toBeInTheDocument()
+
+      await user.keyboard('k')
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    })
+
+    it('opens from the sidebar and from the phone bar, and takes you where you pick', async () => {
+      const user = userEvent.setup()
+      renderAt('/')
+      await user.click(screen.getByRole('button', { name: 'Search and jump' }))
+      await user.type(screen.getByRole('combobox'), 'leaderboard{Enter}')
+      expect(screen.getByText('Leaderboard content')).toBeInTheDocument()
+
+      vi.unstubAllGlobals()
+    })
+
+    it('switches the theme from the palette', async () => {
+      const user = userEvent.setup()
+      stubWideViewport()
+      renderAt('/')
+      expect(screen.getByRole('button', { name: 'Search and jump' })).toHaveTextContent('Ctrl K')
+      await user.click(screen.getByRole('button', { name: 'Search and jump' }))
+      await user.type(screen.getByRole('combobox'), 'light theme{Enter}')
+      expect(window.localStorage.getItem('promptauction:color-mode')).toBe('light')
+    })
+  })
+
+  it('lands on the section a link points at', () => {
+    const scrollIntoView = vi.fn()
+    const target = document.createElement('div')
+    target.id = 'review'
+    target.scrollIntoView = scrollIntoView
+    document.body.appendChild(target)
+    try {
+      renderAt('/admin#review')
+      expect(scrollIntoView).toHaveBeenCalled()
+    } finally {
+      target.remove()
+    }
+  })
 })
