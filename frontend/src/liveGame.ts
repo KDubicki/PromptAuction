@@ -147,6 +147,13 @@ export function sitOutReason(reason: SitOut, budget: number, price: number): str
   return budget === 0 ? 'no points left' : `can’t top ${price}`
 }
 
+/** The same reason as a sentence, for a tooltip. */
+export function sitOutSentence(reason: SitOut, budget: number, price: number): string {
+  if (reason === 'leading') return 'Not asked this round: it holds the lead.'
+  if (budget === 0) return 'Not asked this round: it has no points left.'
+  return `Not asked this round: its budget of ${budget} can’t top ${price}.`
+}
+
 export interface CallSummary {
   text: string
   tag: string | null
@@ -169,7 +176,7 @@ export function describeCall(bid: SessionBid): CallSummary {
     case 'over_budget':
       return { text: amount, tag: 'Over budget', tone: 'rejected' }
     case 'skipped_leading':
-      return { text: 'Sits out', tag: 'Holds the lead', tone: 'idle' }
+      return { text: 'Sits out', tag: 'Was leading', tone: 'idle' }
     case 'skipped_budget':
       return { text: 'Sits out', tag: 'Can’t top the price', tone: 'idle' }
     default:

@@ -60,13 +60,16 @@ describe('AgentSeats', () => {
     render(<AgentSeats roster={session.roster} startBudget={1000} calls={new Map()} leaderRef="p1" price={120} waiting />)
 
     const aurelia = screen.getByRole('listitem', { name: 'Aurelia, leading, not asked this round' })
-    expect(within(aurelia).getByText('Sits out')).toHaveAttribute('title', 'Not asked this round: it holds the lead')
+    expect(within(aurelia).getByText('Sits out')).toHaveAttribute('title', 'Not asked this round: it holds the lead.')
     expect(within(aurelia).getByText('No calls on this lot')).toBeInTheDocument()
 
     const morrow = screen.getByRole('listitem', { name: 'Morrow, not asked this round' })
-    expect(within(morrow).getByText('Sits out · can’t top 120')).toBeInTheDocument()
+    expect(within(morrow).getByText('Sits out · can’t top 120')).toHaveAttribute(
+      'title',
+      'Not asked this round: its budget of 120 can’t top 120.',
+    )
     const wren = screen.getByRole('listitem', { name: 'Wren, not asked this round' })
-    expect(within(wren).getByText('Sits out · no points left')).toBeInTheDocument()
+    expect(within(wren).getByText('Sits out · no points left')).toHaveAttribute('title', 'Not asked this round: it has no points left.')
 
     const kestrel = screen.getByRole('listitem', { name: 'Kestrel' })
     expect(within(kestrel).queryByText(/Sits out/)).not.toBeInTheDocument()
@@ -90,8 +93,20 @@ describe('AgentSeats', () => {
     const calls = latestCalls([bid({ round: 3, outcome: 'skipped_leading', bid: null, reason: null, response_ms: null })])
     render(<AgentSeats roster={session.roster} startBudget={1000} calls={calls} leaderRef="p1" />)
     const aurelia = screen.getByRole('listitem', { name: 'Aurelia, leading' })
-    expect(within(aurelia).getByText('Holds the lead')).toBeInTheDocument()
+    expect(within(aurelia).getByText('Was leading')).toBeInTheDocument()
     expect(aurelia).toHaveTextContent('Sits out')
+  })
+
+  it('keeps that call true once the agent has been outbid since', () => {
+    const session = liveSession()
+    const calls = latestCalls([
+      bid({ round: 2, outcome: 'skipped_leading', bid: null, reason: null, response_ms: null }),
+      bid({ round: 2, player_id: 'Kestrel', player_ref: 'p2', outcome: 'leading', bid: 150 }),
+    ])
+    render(<AgentSeats roster={session.roster} startBudget={1000} calls={calls} leaderRef="p2" />)
+    const aurelia = screen.getByRole('listitem', { name: 'Aurelia' })
+    expect(within(aurelia).getByText('Was leading')).toBeInTheDocument()
+    expect(aurelia).not.toHaveTextContent('Holds the lead')
   })
 
   it('falls back to the starting budget and matches calls by name', () => {
@@ -264,7 +279,7 @@ describe('RoomTranscript', () => {
     )
     expect(screen.getByText('1 call · 2 sat out')).toBeInTheDocument()
     expect(screen.getAllByText('Sits out')).toHaveLength(2)
-    expect(screen.getByText('Holds the lead')).toBeInTheDocument()
+    expect(screen.getByText('Was leading')).toBeInTheDocument()
     expect(screen.getByText('Can’t top the price')).toBeInTheDocument()
     const names = within(screen.getByRole('heading', { name: 'Round 2' }).parentElement as HTMLElement)
       .getAllByRole('listitem')

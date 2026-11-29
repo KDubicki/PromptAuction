@@ -12,6 +12,7 @@ import {
   orderSeats,
   sitOutOf,
   sitOutReason,
+  sitOutSentence,
   sitsOut,
   summarizeLots,
   voidNote,
@@ -126,7 +127,7 @@ describe('describeCall', () => {
     [{ outcome: 'not_higher' }, 'Bids 10', 'Too low', 'rejected'],
     [{ outcome: 'over_budget' }, 'Bids 10', 'Over budget', 'rejected'],
     [{ outcome: 'no_answer', bid: null }, 'No answer', null, 'muted'],
-    [{ outcome: 'skipped_leading', bid: null }, 'Sits out', 'Holds the lead', 'idle'],
+    [{ outcome: 'skipped_leading', bid: null }, 'Sits out', 'Was leading', 'idle'],
     [{ outcome: 'skipped_budget', bid: null }, 'Sits out', 'Can’t top the price', 'idle'],
   ])('%o reads as %s', (overrides, text, tag, tone) => {
     expect(describeCall(bid(overrides))).toEqual({ text, tag, tone })
@@ -162,6 +163,12 @@ describe('sit-outs', () => {
     expect(sitOutReason('leading', 500, 120)).toBe('holds the lead')
     expect(sitOutReason('budget', 80, 120)).toBe('can’t top 120')
     expect(sitOutReason('budget', 0, 0)).toBe('no points left')
+  })
+
+  it('says the reason as a whole sentence for a tooltip', () => {
+    expect(sitOutSentence('leading', 500, 120)).toBe('Not asked this round: it holds the lead.')
+    expect(sitOutSentence('budget', 80, 120)).toBe('Not asked this round: its budget of 80 can’t top 120.')
+    expect(sitOutSentence('budget', 0, 0)).toBe('Not asked this round: it has no points left.')
   })
 })
 

@@ -118,7 +118,7 @@ describe('AgentInspector', () => {
     const satOut = bid({ lot_number: 1, round: 2, bid: null, reason: null, response_ms: null, outcome: 'skipped_leading' })
     render(<AgentInspector session={session} bids={[...calls, satOut]} call={satOut} onClose={vi.fn()} onNavigate={vi.fn()} />)
     const drawer = screen.getByRole('dialog')
-    expect(within(drawer).getByText('Holds the lead')).toBeInTheDocument()
+    expect(within(drawer).getByText('Was leading')).toBeInTheDocument()
     expect(within(drawer).getByText(/^Not asked\. It held the highest bid of 10/)).toBeInTheDocument()
     expect(within(drawer).getByRole('heading', { name: 'Where things stood' })).toBeInTheDocument()
     expect(within(drawer).queryByRole('heading', { name: 'What it saw' })).not.toBeInTheDocument()

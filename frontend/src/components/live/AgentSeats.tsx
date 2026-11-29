@@ -9,6 +9,7 @@ import {
   describeCall,
   orderSeats,
   sitOutReason,
+  sitOutSentence,
   sitsOut,
   type SeatOrder,
   type SitOut,
@@ -205,7 +206,7 @@ function SitOutTag({ reason, budget, price }: { reason: SitOut; budget: number; 
       variant="overline"
       component="span"
       data-figure
-      title={`Not asked this round: it ${why}`}
+      title={sitOutSentence(reason, budget, price)}
       sx={{ ...SIT_OUT_OUTLINE, color: 'text.secondary', lineHeight: 1.8 }}
     >
       {reason === 'leading' ? 'Sits out' : `Sits out · ${why}`}

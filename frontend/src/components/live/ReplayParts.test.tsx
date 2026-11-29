@@ -227,7 +227,7 @@ describe('AgentDiary', () => {
     render(
       <AgentDiary name="Aurelia" entries={agentDiary(session, sitOuts, session.roster[0])} selectedLot={1} onWatch={vi.fn()} onInspect={vi.fn()} />,
     )
-    expect(screen.getByTitle('Round 2: Sits out, holds the lead')).toHaveTextContent('out')
+    expect(screen.getByTitle('Round 2: Sits out, was leading')).toHaveTextContent('out')
     expect(screen.getByTitle('Round 2: Sits out, can’t top the price')).toHaveTextContent('out')
     expect(screen.getByText('Sat out')).toBeInTheDocument()
   })
