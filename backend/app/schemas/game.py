@@ -76,6 +76,7 @@ class AuctionOut(BaseModel):
     leader_ref: str | None = None
     leader_name: str | None = None
     void_rounds: int = 0
+    failed_rounds: int = 0
 
 
 class StandingOut(BaseModel):

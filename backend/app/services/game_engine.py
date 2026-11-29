@@ -24,9 +24,11 @@ from app.services.llm_service import llm_service
 logger = logging.getLogger(__name__)
 
 VOID_ROUNDS_LIMIT = 3
+FAILED_ROUNDS_LIMIT = 3
 RAW_RESPONSE_MAX_LENGTH = 2000
 FALLBACK_SLEEP_SECONDS = 1.0
 VOID_PAUSE_REASON = "LLM provider failed 3 rounds in a row"
+UNREADABLE_PAUSE_REASON = "The model gave no readable answer 3 rounds in a row"
 
 
 class GameEngineService:
@@ -94,6 +96,9 @@ class GameEngineService:
         elif result.auction is not None and result.auction["void_rounds"] >= VOID_ROUNDS_LIMIT:
             updates["status"] = "paused"
             updates["pause_reason"] = VOID_PAUSE_REASON
+        elif result.auction is not None and result.auction.get("failed_rounds", 0) >= FAILED_ROUNDS_LIMIT:
+            updates["status"] = "paused"
+            updates["pause_reason"] = UNREADABLE_PAUSE_REASON
 
         # Guarding on the pre-round state means a stale or overlapping step cannot settle a round twice.
         settled = await db.game_sessions.update_one(

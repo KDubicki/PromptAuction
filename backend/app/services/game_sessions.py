@@ -228,6 +228,7 @@ async def start_session(db: AsyncIOMotorDatabase, session_id: str) -> dict:
                     "leader_ref": None,
                     "leader_name": None,
                     "void_rounds": 0,
+                    "failed_rounds": 0,
                 },
                 "standings": compute_standings(pinned),
             }
@@ -261,6 +262,7 @@ async def update_session(
         if session["status"] == "paused" and new_status == "running":
             if session.get("auction"):
                 updates["auction.void_rounds"] = 0
+                updates["auction.failed_rounds"] = 0
             unset["pause_reason"] = ""
     if updates:
         updates["updated_at"] = datetime.now(UTC)

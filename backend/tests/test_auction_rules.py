@@ -1,5 +1,7 @@
 import copy
 
+import pytest
+
 from app.services.auction.decision import Decision
 from app.services.auction.rules import (
     NO_REPLY,
@@ -33,18 +35,22 @@ def player(ref, budget=100, items=None):
     return {"player_ref": ref, "name": ref.upper(), "budget": budget, "items": items or []}
 
 
-def session(lots_count=2, current_round=1, highest=0, leader=None, void=0, max_rounds=3):
+def session(lots_count=2, current_round=1, highest=0, leader=None, void=0, max_rounds=3, failed=None):
+    """A session mid-auction; without `failed` its auction is stored as before the failed-round streak."""
+    auction = {
+        "lot_number": 1,
+        "current_round": current_round,
+        "highest_bid": highest,
+        "leader_ref": leader,
+        "leader_name": leader.upper() if leader else None,
+        "void_rounds": void,
+    }
+    if failed is not None:
+        auction["failed_rounds"] = failed
     return {
         "settings": {"budget": 100, "lots_count": lots_count, "max_rounds": max_rounds},
         "lots": [lot(i + 1, item=f"Item{i + 1}") for i in range(lots_count)],
-        "auction": {
-            "lot_number": 1,
-            "current_round": current_round,
-            "highest_bid": highest,
-            "leader_ref": leader,
-            "leader_name": leader.upper() if leader else None,
-            "void_rounds": void,
-        },
+        "auction": auction,
         "roster": [player("a"), player("b"), player("c")],
     }
 
@@ -124,6 +130,7 @@ def test_no_new_bid_sells_to_leader_and_charges_budget():
         "leader_ref": None,
         "leader_name": None,
         "void_rounds": 0,
+        "failed_rounds": 0,
     }
     assert not r.finished
 
@@ -269,6 +276,53 @@ def test_round_counts_when_any_player_asked_got_a_reply_even_an_unreadable_one()
     assert not r.void
     assert r.unsold and r.auction["lot_number"] == 2
     assert r.auction["void_rounds"] == 0
+
+
+def test_round_where_everyone_asked_fails_adds_to_the_failed_streak():
+    r = resolve_round(session(failed=1), [ans("a", None), unreadable("b"), unreadable("c")])
+    assert not r.void and r.unsold
+    assert r.auction["lot_number"] == 2
+    assert r.auction["failed_rounds"] == 2
+
+
+def test_failed_streak_starts_from_zero_for_a_session_stored_without_it():
+    r = resolve_round(session(), [unreadable("a"), unreadable("b")])
+    assert r.auction["failed_rounds"] == 1
+
+
+def test_failed_streak_is_carried_into_the_next_lot_when_the_lot_is_sold():
+    s = session(current_round=2, highest=30, leader="a", void=1, failed=2)
+    r = resolve_round(s, [skipped("a", SKIPPED_LEADING), unreadable("b"), ans("c", None)])
+    assert r.sale is not None and r.sale["buyer_ref"] == "a"
+    assert r.auction["lot_number"] == 2
+    assert (r.auction["void_rounds"], r.auction["failed_rounds"]) == (0, 3)
+
+
+@pytest.mark.parametrize("bid", [0, 10, 500], ids=["pass", "valid", "over_budget"])
+def test_any_readable_answer_resets_the_failed_streak(bid):
+    r = resolve_round(session(failed=2), [unreadable("a"), ans("b", bid), ans("c", None)])
+    assert not r.void
+    assert r.auction["failed_rounds"] == 0
+
+
+def test_failure_of_the_only_player_asked_leaves_the_failed_streak_as_it_was():
+    s = session(current_round=2, highest=30, leader="a", failed=2)
+    r = resolve_round(s, [skipped("a", SKIPPED_LEADING), unreadable("b"), skipped("c", SKIPPED_BUDGET)])
+    assert r.sale is not None and r.auction["lot_number"] == 2
+    assert r.auction["failed_rounds"] == 2
+
+
+def test_round_with_nobody_asked_leaves_the_failed_streak_as_it_was():
+    s = session(current_round=2, highest=30, leader="a", failed=2)
+    r = resolve_round(s, [skipped("a", SKIPPED_LEADING), skipped("b", SKIPPED_BUDGET)])
+    assert r.sale is not None
+    assert r.auction["failed_rounds"] == 2
+
+
+def test_void_round_leaves_the_failed_streak_as_it_was():
+    r = resolve_round(session(failed=2), [ans("a", None), ans("b", None), ans("c", None)])
+    assert r.void
+    assert (r.auction["void_rounds"], r.auction["failed_rounds"]) == (1, 2)
 
 
 def test_inputs_are_not_mutated():

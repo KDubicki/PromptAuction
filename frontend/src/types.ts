@@ -88,6 +88,8 @@ export interface Auction {
   leader_ref: string | null
   leader_name: string | null
   void_rounds: number
+  /** Rounds in a row, across lots, in which two or more players were asked and none gave a readable answer. */
+  failed_rounds?: number
 }
 
 export interface Standing {

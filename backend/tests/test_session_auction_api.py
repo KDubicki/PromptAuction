@@ -87,6 +87,7 @@ async def test_start_generates_lots_budgets_and_auction(client: AsyncClient) -> 
         "leader_ref": None,
         "leader_name": None,
         "void_rounds": 0,
+        "failed_rounds": 0,
     }
     assert len(body["standings"]) == 2
     assert all(s["rank"] == 1 and s["budget"] == 300 for s in body["standings"])
@@ -128,6 +129,28 @@ async def test_resume_from_paused_resets_void_rounds_and_reason(
     assert resp.json()["pause_reason"] is None
     stored = await mock_db.game_sessions.find_one({"_id": ObjectId(sid)})
     assert "pause_reason" not in stored
+
+
+async def test_resume_from_paused_resets_failed_rounds(
+    client: AsyncClient, mock_db: AsyncIOMotorDatabase
+) -> None:
+    from bson import ObjectId
+
+    sid = await _ready(client)
+    await client.post(f"/api/game-sessions/{sid}/start")
+    await mock_db.game_sessions.update_one(
+        {"_id": ObjectId(sid)},
+        {"$set": {"status": "paused", "pause_reason": "no readable answer", "auction.failed_rounds": 3}},
+    )
+    paused = (await client.get(f"/api/game-sessions/{sid}")).json()
+    assert paused["auction"]["failed_rounds"] == 3
+
+    resp = await client.patch(f"/api/game-sessions/{sid}", json={"status": "running"})
+    assert resp.status_code == 200
+    assert resp.json()["auction"]["failed_rounds"] == 0
+    assert resp.json()["pause_reason"] is None
+    stored = await mock_db.game_sessions.find_one({"_id": ObjectId(sid)})
+    assert stored["auction"]["failed_rounds"] == 0
 
 
 async def test_bids_endpoint_filters_and_sorts_new_shape_only(

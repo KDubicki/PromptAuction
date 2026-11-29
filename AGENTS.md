@@ -119,7 +119,7 @@ Frontend dev server: http://localhost:5173
 | POST    | `/api/game-sessions`            | Create game session; optional `settings` `{budget 1-1000000 (1000), lots_count 1-500 (12), max_rounds 1-100 (10)}` |
 | GET     | `/api/game-sessions`            | List game sessions                |
 | GET     | `/api/game-sessions/{id}`       | Get game session                  |
-| PATCH   | `/api/game-sessions/{id}`       | Rename / change status (running, paused, completed) / edit `settings` (pending only, else 409); resuming from paused resets void rounds |
+| PATCH   | `/api/game-sessions/{id}`       | Rename / change status (running, paused, completed) / edit `settings` (pending only, else 409); resuming from paused resets void rounds and the failed-round streak |
 | DELETE  | `/api/game-sessions/{id}`       | Delete session (409 while running) |
 | POST    | `/api/game-sessions/{id}/players` | Add player to roster (pending only) |
 | DELETE  | `/api/game-sessions/{id}/players/{player_id}` | Remove player from roster (pending only) |

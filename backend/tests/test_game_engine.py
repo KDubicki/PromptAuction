@@ -14,6 +14,8 @@ from app.services.game_engine import GameEngineService
 from app.services.llm_service import llm_service
 
 PAUSE_REASON = "LLM provider failed 3 rounds in a row"
+UNREADABLE_PAUSE_REASON = "The model gave no readable answer 3 rounds in a row"
+PROSE = ("I would rather not say how much I want it.", 40.0)
 
 
 @pytest.fixture(autouse=True)
@@ -141,6 +143,7 @@ async def test_round_persists_outcomes_and_advances(mock_db, monkeypatch: pytest
         "leader_ref": "pref-a",
         "leader_name": "Aurelia",
         "void_rounds": 0,
+        "failed_rounds": 0,
     }
     assert [p["budget"] for p in updated["roster"]] == [100, 100]
 
@@ -592,6 +595,50 @@ async def test_unreadable_replies_never_pause_the_game(mock_db, monkeypatch: pyt
     assert "pause_reason" not in updated
     assert updated["lots"][0]["sold_to"] == "pref-a"
     assert updated["roster"][0]["budget"] == 90
+
+
+async def test_three_rounds_without_a_readable_answer_pause_session(
+    mock_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = await _make_session(mock_db, lots_count=4)
+    monkeypatch.setattr(llm_service, "ask_player", AsyncMock(return_value=PROSE))
+    engine = GameEngineService()
+
+    for expected_failed in (1, 2):
+        await engine._run_iteration(await _reload(mock_db, session))
+        updated = await _reload(mock_db, session)
+        assert updated["status"] == "running"
+        assert updated["auction"]["failed_rounds"] == expected_failed
+        assert "pause_reason" not in updated
+
+    await engine._run_iteration(await _reload(mock_db, session))
+
+    updated = await _reload(mock_db, session)
+    assert updated["status"] == "paused"
+    assert updated["pause_reason"] == UNREADABLE_PAUSE_REASON
+    assert (updated["auction"]["failed_rounds"], updated["auction"]["void_rounds"]) == (3, 0)
+    assert updated["auction"]["lot_number"] == 4
+    assert [lot["status"] for lot in updated["lots"]] == ["unsold", "unsold", "unsold", "pending"]
+    bids = await _bids(mock_db)
+    assert len(bids) == 6
+    assert all(b["failure"] == "unreadable" and b["void"] is False for b in bids)
+
+
+async def test_readable_answer_breaks_the_run_of_rounds_without_one(
+    mock_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = await _make_session(mock_db, lots_count=6)
+    engine = GameEngineService()
+
+    for alpha in (PROSE, PROSE, (_reply(0), 50.0), PROSE, PROSE):
+        _patch_answers(monkeypatch, alpha, PROSE)
+        await engine._run_iteration(await _reload(mock_db, session))
+
+    updated = await _reload(mock_db, session)
+    assert updated["status"] == "running"
+    assert "pause_reason" not in updated
+    assert updated["auction"]["failed_rounds"] == 2
+    assert updated["auction"]["lot_number"] == 6
 
 
 async def test_reply_text_is_kept_with_the_bid(mock_db, monkeypatch: pytest.MonkeyPatch) -> None:

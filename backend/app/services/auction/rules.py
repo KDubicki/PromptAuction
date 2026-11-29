@@ -71,6 +71,19 @@ def classify(decision: Decision | None, highest_bid: int, budget: int) -> str:
     return "valid"
 
 
+def _failed_rounds(streak: int, asked: list[Answer]) -> int:
+    """The run of rounds, across lots, in which nobody asked gave a readable answer.
+
+    A lone player asked cannot tell a broken model from one badly written prompt, so its
+    failure neither extends nor breaks the run.
+    """
+    if any(a.decision is not None for a in asked):
+        return 0
+    if len(asked) >= 2:
+        return streak + 1
+    return streak
+
+
 def _next_auction(auction: dict[str, Any], lots_count: int) -> dict[str, Any] | None:
     next_number = auction["lot_number"] + 1
     if next_number > lots_count:
@@ -82,6 +95,7 @@ def _next_auction(auction: dict[str, Any], lots_count: int) -> dict[str, Any] | 
         "leader_ref": None,
         "leader_name": None,
         "void_rounds": 0,
+        "failed_rounds": auction["failed_rounds"],
     }
 
 
@@ -106,6 +120,7 @@ def resolve_round(session: dict[str, Any], answers: list[Answer]) -> RoundResult
         return RoundResult(outcomes, True, None, False, auction, lots, roster, False)
 
     auction["void_rounds"] = 0
+    auction["failed_rounds"] = _failed_rounds(auction.get("failed_rounds", 0), asked)
     valid = [a for a in answers if outcomes[a.player_ref] == "valid"]
     sale_ref: str | None = None
     sale_name: str | None = None
