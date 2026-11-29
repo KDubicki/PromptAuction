@@ -128,6 +128,7 @@ class GameEngineService:
             state = build_state(session, entry["player_ref"])
             user = build_user_message(entry.get("prompt_text") or "", state)
             text, response_ms = await llm_service.ask_player(system=SYSTEM_PROMPT, user=user)
+            text = text if text and text.strip() else None
             decision = parse_decision(text) if text else None
         except Exception as e:
             logger.warning("No answer from %s: %s", entry.get("name"), str(e) or type(e).__name__)

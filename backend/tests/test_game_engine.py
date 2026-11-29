@@ -553,6 +553,31 @@ async def test_empty_or_garbage_reply_is_no_answer(mock_db, monkeypatch: pytest.
     assert updated["lots"][0]["status"] == "unsold"
 
 
+async def test_whitespace_only_reply_is_no_reply(mock_db, monkeypatch: pytest.MonkeyPatch) -> None:
+    session = await _make_session(mock_db)
+    _patch_answers(monkeypatch, ("\n\n\n", 50.0), (_reply(10), 40.0))
+
+    await GameEngineService()._run_iteration(session)
+
+    alpha, beta = await _bids(mock_db)
+    assert (alpha["outcome"], alpha["failure"], alpha["raw_response"]) == ("no_answer", "no_reply", None)
+    assert (beta["outcome"], beta["failure"]) == ("leading", None)
+
+
+async def test_whitespace_only_replies_from_everyone_asked_void_the_round(
+    mock_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = await _make_session(mock_db)
+    _patch_answers(monkeypatch, ("\n\n\n", 50.0), (" \t\n", 40.0))
+
+    await GameEngineService()._run_iteration(session)
+
+    updated = await _reload(mock_db, session)
+    assert updated["auction"]["void_rounds"] == 1
+    assert updated["lots"][0]["status"] == "pending"
+    assert [p["budget"] for p in updated["roster"]] == [100, 100]
+
+
 async def test_unreadable_replies_never_pause_the_game(mock_db, monkeypatch: pytest.MonkeyPatch) -> None:
     session = await _make_session(mock_db, lots_count=1, max_rounds=5)
     await _lead(mock_db, session, price=10, leader=("pref-a", "Aurelia"))
