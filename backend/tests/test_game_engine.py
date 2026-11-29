@@ -3,9 +3,11 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.services import game_engine as game_engine_module
 from app.services.auction.prompt import SYSTEM_PROMPT
@@ -49,7 +51,9 @@ def _player(ref: str, name: str, prompt: str, budget: int = 100) -> dict:
     }
 
 
-async def _make_session(mock_db, *, lots_count: int = 2, max_rounds: int = 3, **overrides) -> dict:
+async def _make_session(
+    mock_db: AsyncIOMotorDatabase, *, lots_count: int = 2, max_rounds: int = 3, **overrides: Any
+) -> dict:
     doc = {
         "name": "Test Session",
         "status": "running",
@@ -95,17 +99,21 @@ def _answers(by_prompt: dict[str, tuple[str | None, float]]) -> AsyncMock:
     return AsyncMock(side_effect=fake)
 
 
-def _patch_answers(monkeypatch: pytest.MonkeyPatch, alpha, beta) -> AsyncMock:
+def _patch_answers(
+    monkeypatch: pytest.MonkeyPatch, alpha: tuple[str | None, float], beta: tuple[str | None, float]
+) -> AsyncMock:
     mock = _answers({"ALPHA-INSTRUCTIONS": alpha, "BETA-INSTRUCTIONS": beta})
     monkeypatch.setattr(llm_service, "ask_player", mock)
     return mock
 
 
-async def _reload(mock_db, session: dict) -> dict:
-    return await mock_db.game_sessions.find_one({"_id": session["_id"]})
+async def _reload(mock_db: AsyncIOMotorDatabase, session: dict) -> dict:
+    doc = await mock_db.game_sessions.find_one({"_id": session["_id"]})
+    assert doc is not None
+    return doc
 
 
-async def _bids(mock_db) -> list[dict]:
+async def _bids(mock_db: AsyncIOMotorDatabase) -> list[dict]:
     return await mock_db.player_bids.find({}).sort([("round", 1), ("player_ref", 1)]).to_list(length=None)
 
 
@@ -212,7 +220,9 @@ async def test_sale_charges_budget_and_marks_winning_bid(mock_db, monkeypatch: p
     ]
 
 
-async def _lead(mock_db, session: dict, *, price: int, leader: tuple[str, str], round_: int = 2) -> None:
+async def _lead(
+    mock_db: AsyncIOMotorDatabase, session: dict, *, price: int, leader: tuple[str, str], round_: int = 2
+) -> None:
     ref, name = leader
     session["auction"].update(current_round=round_, highest_bid=price, leader_ref=ref, leader_name=name)
     await mock_db.game_sessions.update_one({"_id": session["_id"]}, {"$set": {"auction": session["auction"]}})

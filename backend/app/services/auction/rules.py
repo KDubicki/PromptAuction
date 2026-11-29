@@ -6,7 +6,6 @@ from app.services.auction.decision import Decision
 
 SKIPPED_LEADING = "skipped_leading"
 SKIPPED_BUDGET = "skipped_budget"
-SKIPPED = frozenset({SKIPPED_LEADING, SKIPPED_BUDGET})
 
 NO_REPLY = "no_reply"
 UNREADABLE = "unreadable"

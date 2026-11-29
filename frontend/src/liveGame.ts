@@ -108,11 +108,14 @@ export const TONE_COLOR: Record<CallTone, string> = {
 /** Why the engine did not ask an agent: it held the lead, or its budget could not top the price. */
 export type SitOut = 'leading' | 'budget'
 
-const SKIPPED: Record<string, SitOut> = { skipped_leading: 'leading', skipped_budget: 'budget' }
+const SKIPPED = new Map<string, SitOut>([
+  ['skipped_leading', 'leading'],
+  ['skipped_budget', 'budget'],
+])
 
 /** Why an agent was not asked in the round of this call, or null when it was asked. */
 export function sitOutOf(bid: Pick<SessionBid, 'outcome'>): SitOut | null {
-  return SKIPPED[bid.outcome ?? ''] ?? null
+  return SKIPPED.get(bid.outcome ?? '') ?? null
 }
 
 /**

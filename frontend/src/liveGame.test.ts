@@ -147,6 +147,14 @@ describe('sit-outs', () => {
     expect(sitOutOf(bid({ outcome: null }))).toBeNull()
   })
 
+  it('reads only the two sit-out outcomes, never a name every object has', () => {
+    for (const outcome of ['constructor', 'toString', '__proto__']) {
+      expect(sitOutOf(bid({ outcome }))).toBeNull()
+    }
+    expect(sitOutOf(bid({ outcome: 'skipped_leading' }))).toBe('leading')
+    expect(sitOutOf(bid({ outcome: 'skipped_budget' }))).toBe('budget')
+  })
+
   it('skips the leader whatever its budget, and any budget that cannot top the price', () => {
     expect(sitsOut({ player_ref: 'p1', budget: 900 }, 'p1', 120, 1000)).toBe('leading')
     expect(sitsOut({ player_ref: 'p2', budget: 120 }, 'p1', 120, 1000)).toBe('budget')

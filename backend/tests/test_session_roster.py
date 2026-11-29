@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 
 BAD_ID = "not-an-object-id"
 
@@ -17,7 +17,7 @@ async def _session(client: AsyncClient, name: str = "Match") -> str:
     return resp.json()["id"]
 
 
-async def _add(client: AsyncClient, session_id: str, player_id: str):
+async def _add(client: AsyncClient, session_id: str, player_id: str) -> Response:
     return await client.post(f"/api/game-sessions/{session_id}/players", json={"player_id": player_id})
 
 
