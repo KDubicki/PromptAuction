@@ -351,7 +351,7 @@ interface Props {
   leaderRef: string | null
   /**
    * The price of the round being played, when one is: seats the engine will not
-   * ask in it get a tag saying so. Leave it out for a lot that has closed.
+   * ask in it get a tag saying so. Leave it out for a closed lot or a paused game.
    */
   price?: number | null
   followedRef?: string | null

@@ -172,6 +172,14 @@ describe('GamePage', () => {
     expect(screen.queryByText(/Replay, lot/)).not.toBeInTheDocument()
   })
 
+  it('marks nobody as sitting out while the game is paused', () => {
+    setup([liveSession({ status: 'paused' })], liveBids)
+    renderWithProviders(<GamePage />)
+    const aurelia = screen.getByRole('listitem', { name: 'Aurelia, leading' })
+    expect(aurelia).not.toHaveTextContent('Sits out')
+    expect(screen.queryByRole('listitem', { name: /not asked this round/ })).not.toBeInTheDocument()
+  })
+
   it('explains a pause', () => {
     setup([liveSession({ status: 'paused', pause_reason: 'No answers for 3 rounds.' })])
     renderWithProviders(<GamePage />)

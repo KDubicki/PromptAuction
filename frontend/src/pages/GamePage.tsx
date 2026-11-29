@@ -219,6 +219,8 @@ function Arena({ session, bids: allBids, lotParam, agentParam, setParam }: Arena
     ? { roster: session.roster, calls: latestCalls(lotBids), leaderRef: session.auction?.leader_ref ?? null }
     : { roster: rosterBefore(session, viewNumber), calls: callsUpTo(lotBids, round), leaderRef: replayLeader }
   const transcriptBids = isLiveView ? lotBids : lotBids.filter((b) => b.round <= round)
+  // Only a running game is asking anyone; a paused one has no round under way to sit out.
+  const asking = isLiveView && session.status === 'running'
   const transcriptTries = isLiveView ? lotTries : new Map([...lotTries].filter(([r]) => r <= round))
 
   return (
@@ -265,9 +267,9 @@ function Arena({ session, bids: allBids, lotParam, agentParam, setParam }: Arena
         startBudget={session.settings.budget}
         calls={seats.calls}
         leaderRef={seats.leaderRef}
-        price={isLiveView && session.auction ? session.auction.highest_bid : null}
+        price={asking && session.auction ? session.auction.highest_bid : null}
         followedRef={followed?.player_ref ?? null}
-        waiting={isLiveView && session.status === 'running'}
+        waiting={asking}
         onFollow={toggleFollow}
         onInspect={inspect}
       />
