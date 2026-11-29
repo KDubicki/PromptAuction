@@ -120,3 +120,45 @@ async def migrate_prompts_to_players(db: AsyncIOMotorDatabase) -> int:
     if updated:
         logger.info("Migrated %d legacy prompts into players", updated)
     return updated
+
+
+_TRY_FIELDS = {"session_id": 1, "lot_number": 1, "round": 1, "created_at": 1}
+
+
+def _round_key(doc: dict) -> tuple[Any, Any, Any]:
+    return doc.get("session_id"), doc.get("lot_number"), doc.get("round")
+
+
+def _created(doc: dict) -> datetime:
+    created = doc.get("created_at")
+    return created.replace(tzinfo=None) if isinstance(created, datetime) else _EPOCH
+
+
+async def mark_void_tries(db: AsyncIOMotorDatabase) -> int:
+    """Set `void` on auction bids stored before it existed: a try of a round that was asked again is void."""
+    unmarked_filter = {"lot_number": {"$exists": True}, "void": {"$exists": False}}
+    unmarked = await db.player_bids.find(unmarked_filter, _TRY_FIELDS).to_list(length=None)
+    if not unmarked:
+        return 0
+
+    session_ids = list({doc.get("session_id") for doc in unmarked})
+    marked = await db.player_bids.find(
+        {"session_id": {"$in": session_ids}, "lot_number": {"$exists": True}, "void": {"$exists": True}},
+        _TRY_FIELDS,
+    ).to_list(length=None)
+
+    last_try: dict[tuple[Any, Any, Any], datetime] = {}
+    for doc in unmarked + marked:
+        key = _round_key(doc)
+        last_try[key] = max(last_try.get(key, _EPOCH), _created(doc))
+
+    void_ids = [doc["_id"] for doc in unmarked if _created(doc) < last_try[_round_key(doc)]]
+    marked_void = 0
+    if void_ids:
+        result = await db.player_bids.update_many({"_id": {"$in": void_ids}}, {"$set": {"void": True}})
+        marked_void = result.modified_count
+    await db.player_bids.update_many(unmarked_filter, {"$set": {"void": False}})
+
+    if marked_void:
+        logger.info("Marked %d bids of void round tries", marked_void)
+    return marked_void

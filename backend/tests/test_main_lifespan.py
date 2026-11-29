@@ -98,3 +98,26 @@ async def test_lifespan_skips_migration_without_db(monkeypatch: pytest.MonkeyPat
         pass
 
     migrate.assert_not_awaited()
+
+
+async def test_lifespan_marks_void_tries_when_db_connected(
+    monkeypatch: pytest.MonkeyPatch, mock_db: object
+) -> None:
+    monkeypatch.setattr("app.main.migrate_prompts_to_players", AsyncMock(return_value=0))
+    mark = AsyncMock(return_value=0)
+    monkeypatch.setattr("app.main.mark_void_tries", mark)
+
+    async with lifespan(app):
+        pass
+
+    mark.assert_awaited_once_with(mongo_manager.db)
+
+
+async def test_lifespan_skips_marking_void_tries_without_db(monkeypatch: pytest.MonkeyPatch) -> None:
+    mark = AsyncMock(return_value=0)
+    monkeypatch.setattr("app.main.mark_void_tries", mark)
+
+    async with lifespan(app):
+        pass
+
+    mark.assert_not_awaited()
