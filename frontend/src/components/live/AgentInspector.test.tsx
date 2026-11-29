@@ -114,6 +114,19 @@ describe('AgentInspector', () => {
     expect(screen.queryByText(/^Answered in/)).not.toBeInTheDocument()
   })
 
+  it('shows a round the agent sat out without a message or reply', () => {
+    const satOut = bid({ lot_number: 1, round: 2, bid: null, reason: null, response_ms: null, outcome: 'skipped_leading' })
+    render(<AgentInspector session={session} bids={[...calls, satOut]} call={satOut} onClose={vi.fn()} onNavigate={vi.fn()} />)
+    const drawer = screen.getByRole('dialog')
+    expect(within(drawer).getByText('Holds the lead')).toBeInTheDocument()
+    expect(within(drawer).getByText(/^Not asked\. It held the highest bid of 10/)).toBeInTheDocument()
+    expect(within(drawer).getByRole('heading', { name: 'Where things stood' })).toBeInTheDocument()
+    expect(within(drawer).queryByRole('heading', { name: 'What it saw' })).not.toBeInTheDocument()
+    expect(within(drawer).getByText('No request went to the model this round, so there is no message or reply to show.')).toBeInTheDocument()
+    expect(within(drawer).queryByRole('button', { name: 'Exact message it received' })).not.toBeInTheDocument()
+    expect(within(drawer).queryByText(/^Answered in/)).not.toBeInTheDocument()
+  })
+
   it('renders nothing inside when the call belongs to nobody in the roster', () => {
     render(<AgentInspector session={session} bids={calls} call={bid({ player_ref: 'ghost', player_id: 'Ghost' })} onClose={vi.fn()} onNavigate={vi.fn()} />)
     expect(screen.queryByText('What it saw')).not.toBeInTheDocument()

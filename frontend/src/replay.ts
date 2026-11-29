@@ -1,4 +1,4 @@
-import { playerKey } from './liveGame'
+import { playerKey, sitOutOf } from './liveGame'
 import type { GameSession, Lot, RosterEntry, SessionBid } from './types'
 
 export function bidsOfLot(bids: SessionBid[], lotNumber: number): SessionBid[] {
@@ -44,17 +44,20 @@ export interface RoundTally {
   passes: number
   /** No reply, or a reply without a usable bid. */
   silent: number
+  /** Not asked: the leader, and agents whose budget could not top the price. */
+  satOut: number
 }
 
-/** How the latest settled round of a lot went: who bid, who passed, who said nothing usable. */
+/** How the latest settled round of a lot went: who bid, who passed, who said nothing usable, who sat out. */
 export function lastRoundTally(lotBids: SessionBid[]): RoundTally | null {
   const round = roundsPlayed(lotBids)
   if (round === 0) return null
-  const tally: RoundTally = { round, bids: 0, passes: 0, silent: 0 }
+  const tally: RoundTally = { round, bids: 0, passes: 0, silent: 0, satOut: 0 }
   for (const call of lotBids) {
     if (call.round !== round) continue
     if (call.outcome === 'pass') tally.passes++
     else if (call.won || BID_OUTCOMES.has(call.outcome ?? '')) tally.bids++
+    else if (sitOutOf(call)) tally.satOut++
     else tally.silent++
   }
   return tally
@@ -135,6 +138,7 @@ export interface DiarySummary {
   passes: number
   rejected: number
   silent: number
+  satOut: number
   avgSeconds: number | null
 }
 
@@ -149,6 +153,7 @@ export function summarizeDiary(entries: DiaryEntry[]): DiarySummary {
     passes: calls.filter((c) => c.outcome === 'pass').length,
     rejected: calls.filter((c) => c.outcome === 'not_higher' || c.outcome === 'over_budget').length,
     silent: calls.filter((c) => c.outcome === 'no_answer').length,
+    satOut: calls.filter((c) => sitOutOf(c) !== null).length,
     avgSeconds: timed.length ? timed.reduce((s, c) => s + (c.response_ms ?? 0), 0) / timed.length / 1000 : null,
   }
 }

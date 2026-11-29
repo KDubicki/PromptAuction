@@ -22,7 +22,9 @@ export function Panel({ title, slug, action, children, flush = false }: Props) {
         direction="row"
         sx={{
           alignItems: 'center',
-          gap: 2,
+          flexWrap: 'wrap',
+          columnGap: 2,
+          rowGap: 0.5,
           px: { xs: 2, sm: 2.5 },
           minHeight: 56,
           py: 1.25,
@@ -30,7 +32,8 @@ export function Panel({ title, slug, action, children, flush = false }: Props) {
           borderColor: 'divider',
         }}
       >
-        <Typography variant="h6" component="h2" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+        {/* The title keeps a readable width; on a narrow screen the slug and action wrap below it. */}
+        <Typography variant="h6" component="h2" sx={{ flex: '1 1 12rem', minWidth: 0, overflowWrap: 'anywhere' }}>
           {title}
         </Typography>
         {slug && (

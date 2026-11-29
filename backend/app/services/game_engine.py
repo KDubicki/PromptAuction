@@ -9,7 +9,14 @@ from typing import Any
 from app.db.mongo import mongo_manager
 from app.services.auction.decision import Decision, parse_decision
 from app.services.auction.prompt import SYSTEM_PROMPT, build_state, build_user_message
-from app.services.auction.rules import Answer, RoundResult, compute_standings, resolve_round
+from app.services.auction.rules import (
+    Answer,
+    RoundResult,
+    compute_standings,
+    resolve_round,
+    skip_reason,
+    skipped_answer,
+)
 from app.services.llm_service import llm_service
 
 logger = logging.getLogger(__name__)
@@ -69,7 +76,7 @@ class GameEngineService:
             logger.warning("Skipping running session %s: its roster is empty", session.get("_id"))
             return
 
-        answers = list(await asyncio.gather(*(self._ask(session, entry) for entry in roster)))
+        answers = list(await asyncio.gather(*(self._answer(session, entry) for entry in roster)))
         result = resolve_round(session, answers)
 
         now = datetime.now(UTC)
@@ -102,6 +109,13 @@ class GameEngineService:
             return
 
         await self._store_bids(db, session, answers, result, now)
+
+    async def _answer(self, session: dict, entry: dict) -> Answer:
+        """The player's answer for this round, without asking the model when no bid could count."""
+        reason = skip_reason(entry, session["auction"])
+        if reason is not None:
+            return skipped_answer(entry, reason)
+        return await self._ask(session, entry)
 
     async def _ask(self, session: dict, entry: dict) -> Answer:
         started = time.monotonic()

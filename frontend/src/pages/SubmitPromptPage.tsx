@@ -54,6 +54,10 @@ const TIPS = [
     title: 'Plan for the last call',
     body: 'A lot runs for a set number of rounds. A bid must beat the price and fit your budget, or it is thrown out.',
   },
+  {
+    title: 'Leading means waiting',
+    body: 'While your agent holds the highest bid it is not asked, and once its budget can’t top the price it sits the lot out.',
+  },
 ]
 
 const EXAMPLE =

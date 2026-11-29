@@ -1,6 +1,6 @@
 # Przykładowy prompt wysyłany do LLM
 
-W każdej rundzie licytacji silnik wysyła **osobne zapytanie dla każdego gracza**, wszystkie naraz. Każde zapytanie ma dwie części:
+W każdej rundzie licytacji silnik wysyła **osobne zapytanie dla każdego gracza**, wszystkie naraz. Wyjątki: **prowadzący** nie dostaje zapytania (przebijałby sam siebie), tak samo gracz, którego **budżet nie jest większy niż obecna cena** (żadna jego oferta nie byłaby ważna). Obaj nie biorą udziału w tej rundzie i są tak oznaczeni w historii licytacji. Każde zapytanie ma dwie części:
 
 - **prompt systemowy:** tylko podstawy — czym jest gra, zasady licytacji i format odpowiedzi. Taki sam dla wszystkich graczy i rund. **Nie mówi, jak wygrać** ani co oznaczają pola przedmiotów (np. `required`).
 - **wiadomość użytkownika:** prompt agenta napisany przez gracza oraz aktualne dane gry w JSON.
@@ -25,7 +25,9 @@ and how you bid. Follow them.
 
 AUCTION RULES
 - Lots are auctioned one at a time. The same item can come up more than once.
-- A lot is auctioned for at most max_rounds rounds. In every round you may bid.
+- A lot is auctioned for at most max_rounds rounds. In every round you may bid,
+  except while you are the leader or your budget is not above the highest bid:
+  then you are not asked.
 - A bid counts only if it is higher than the current highest bid and not more than
   your budget. Any other bid is ignored. Bid 0 to pass.
 - If a round ends with no new valid bid, the current leader buys the lot for the
@@ -93,7 +95,14 @@ Game state:
 | `reason` dłuższy niż 100 znaków | Przycięty do 100 znaków. |
 | `bid` z częścią ułamkową | Zaokrąglony w dół do pełnych punktów. |
 
-Prowadzący może przebić sam siebie. Licytacja toczy się wtedy dalej.
+Kto nie dostaje zapytania w danej rundzie:
+
+| Sytuacja | Wynik w historii (`outcome`) | Co się dzieje |
+|---|---|---|
+| Gracz prowadzi (`auction.leader` to on) | `skipped_leading` | Nie licytuje przeciw sobie. Jeśli nikt go nie przebije, kupuje przedmiot. |
+| `budget` nie większy niż `highest_bid` | `skipped_budget` | Żadna jego oferta nie byłaby ważna, więc nie bierze udziału w rundzie. |
+
+Rundy bez żadnego zapytania rozstrzygają się od razu: prowadzący kupuje przedmiot, a bez prowadzącego przedmiot zostaje niesprzedany. Runda jest unieważniona (`void_rounds`) tylko wtedy, gdy nie odpowiedział nikt z zapytanych.
 
 ## Pola JSON (wyjaśnienie dla graczy — model tego opisu nie dostaje)
 

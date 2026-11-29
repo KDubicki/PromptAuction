@@ -2,10 +2,14 @@ import copy
 
 from app.services.auction.decision import Decision
 from app.services.auction.rules import (
+    SKIPPED_BUDGET,
+    SKIPPED_LEADING,
     Answer,
     classify,
     compute_standings,
     resolve_round,
+    skip_reason,
+    skipped_answer,
 )
 
 
@@ -46,6 +50,10 @@ def session(lots_count=2, current_round=1, highest=0, leader=None, void=0, max_r
 def ans(ref, bid, ms=100.0):
     decision = None if bid is None else Decision(bid=bid, reason="r")
     return Answer(player_ref=ref, name=ref.upper(), decision=decision, response_ms=ms)
+
+
+def skipped(ref, reason):
+    return skipped_answer(player(ref), reason)
 
 
 def buyer(result, ref):
@@ -165,6 +173,71 @@ def test_answer_after_void_resets_counter():
     s = session(void=2, current_round=2, highest=10, leader="a")
     r = resolve_round(s, [ans("a", 0)])
     assert r.auction["void_rounds"] == 0
+
+
+def test_skip_reason_leader_is_not_asked_whatever_its_budget():
+    auction = session(current_round=2, highest=30, leader="a")["auction"]
+    assert skip_reason(player("a", budget=500), auction) == SKIPPED_LEADING
+    assert skip_reason(player("a", budget=30), auction) == SKIPPED_LEADING
+
+
+def test_skip_reason_budget_not_above_price_is_not_asked():
+    auction = session(current_round=2, highest=30, leader="a")["auction"]
+    assert skip_reason(player("b", budget=30), auction) == SKIPPED_BUDGET
+    assert skip_reason(player("b", budget=29), auction) == SKIPPED_BUDGET
+    assert skip_reason(player("b", budget=31), auction) is None
+
+
+def test_skip_reason_before_any_bid_skips_only_an_empty_budget():
+    auction = session()["auction"]
+    assert skip_reason(player("a", budget=1), auction) is None
+    assert skip_reason(player("a", budget=0), auction) == SKIPPED_BUDGET
+
+
+def test_skipped_answer_carries_no_decision_or_timing():
+    answer = skipped_answer(player("a"), SKIPPED_LEADING)
+    assert (answer.player_ref, answer.name, answer.skipped) == ("a", "A", SKIPPED_LEADING)
+    assert answer.decision is None and answer.response_ms is None
+    assert answer.raw_response is None and answer.failure is None
+
+
+def test_skipped_players_keep_their_outcome():
+    s = session(current_round=2, highest=30, leader="a")
+    r = resolve_round(s, [skipped("a", SKIPPED_LEADING), ans("b", 40), skipped("c", SKIPPED_BUDGET)])
+    assert r.outcomes == {"a": SKIPPED_LEADING, "b": "leading", "c": SKIPPED_BUDGET}
+    assert r.auction["leader_ref"] == "b"
+    assert r.auction["current_round"] == 3
+
+
+def test_leader_sitting_out_buys_when_nobody_outbids():
+    s = session(current_round=2, highest=30, leader="a")
+    r = resolve_round(s, [skipped("a", SKIPPED_LEADING), ans("b", 0), ans("c", 20)])
+    assert r.outcomes == {"a": SKIPPED_LEADING, "b": "pass", "c": "not_higher"}
+    assert r.sale == {"buyer_ref": "a", "buyer_name": "A", "price": 30, "round": 2}
+    assert buyer(r, "a")["budget"] == 70
+
+
+def test_round_where_nobody_is_asked_sells_to_leader_without_voiding():
+    s = session(current_round=2, highest=30, leader="a", void=2)
+    nobody_asked = [skipped("a", SKIPPED_LEADING), skipped("b", SKIPPED_BUDGET), skipped("c", SKIPPED_BUDGET)]
+    r = resolve_round(s, nobody_asked)
+    assert not r.void
+    assert r.sale is not None and r.sale["buyer_ref"] == "a"
+    assert r.auction["void_rounds"] == 0
+
+
+def test_round_where_nobody_can_bid_and_nobody_leads_is_unsold():
+    r = resolve_round(session(), [skipped("a", SKIPPED_BUDGET), skipped("b", SKIPPED_BUDGET)])
+    assert r.unsold and not r.void
+    assert r.auction["lot_number"] == 2
+
+
+def test_round_is_void_when_everyone_asked_fails_even_if_others_sat_out():
+    s = session(current_round=2, highest=30, leader="a")
+    r = resolve_round(s, [skipped("a", SKIPPED_LEADING), ans("b", None), ans("c", None)])
+    assert r.void and r.sale is None
+    assert r.outcomes == {"a": SKIPPED_LEADING, "b": "no_answer", "c": "no_answer"}
+    assert r.auction["void_rounds"] == 1
 
 
 def test_inputs_are_not_mutated():

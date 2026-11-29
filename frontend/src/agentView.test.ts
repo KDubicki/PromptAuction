@@ -79,8 +79,19 @@ describe('explainCall', () => {
     [{ outcome: 'no_answer', failure: 'no_reply' as const, response_ms: 900 }, 'The model returned an error, so there was no reply.'],
     [{ outcome: 'no_answer', response_ms: 30500 }, 'No reply within 30 seconds.'],
     [{ outcome: 'no_answer', response_ms: null }, 'No usable answer: the model timed out, failed or replied without a readable bid.'],
+    [{ outcome: 'skipped_leading', bid: null }, 'Not asked. It held the highest bid of 30, and an agent is never asked to outbid itself.'],
+    [
+      { outcome: 'skipped_budget', bid: null },
+      'Not asked. Its budget of 900 is not above the highest bid of 30, so no bid it could make would count.',
+    ],
   ])('%o', (overrides, text) => {
     expect(explainCall(bid({ lot_number: 2, round: 2, ...overrides }), state, 900, lotTwo)).toBe(text)
+  })
+
+  it('says an empty budget plainly', () => {
+    expect(explainCall(bid({ lot_number: 2, outcome: 'skipped_budget', bid: null }), state, 0, lotTwo)).toBe(
+      'Not asked. It had no points left, so no bid it could make would count.',
+    )
   })
 
   it('names nobody when the round had no leader on record', () => {

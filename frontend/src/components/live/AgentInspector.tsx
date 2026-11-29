@@ -8,7 +8,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { Monogram } from './AgentSeats'
 import { QualityMeter } from './Rostrum'
 import { buildAgentView, callsOf, sameCall } from '../../agentView'
-import { TONE_COLOR, describeCall, formatSeconds } from '../../liveGame'
+import { SIT_OUT_OUTLINE, TONE_COLOR, describeCall, formatSeconds, sitOutOf } from '../../liveGame'
 import { fadeUp } from '../../motion'
 import type { GameSession, SessionBid } from '../../types'
 import { displayType, figureType, voiceType } from '../../theme/type'
@@ -92,6 +92,8 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
   }, [call, previous, next, onNavigate])
 
   const summary = call ? describeCall(call) : null
+  /** Not asked in this round: nothing was sent, so there is no message or reply to show. */
+  const skipped = call ? sitOutOf(call) !== null : false
   const key = call ? `${call.lot_number}-${call.round}-${call.player_id}` : 'none'
 
   return (
@@ -148,7 +150,10 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
               <Typography sx={{ fontSize: '1.75rem', fontWeight: 700, lineHeight: 1.1, color: TONE_COLOR[summary.tone] }}>
                 {summary.text}
                 {summary.tag && (
-                  <Box component="span" sx={{ typography: 'body2', fontWeight: 600, ml: 1.5 }}>
+                  <Box
+                    component="span"
+                    sx={{ typography: 'body2', fontWeight: 600, ml: 1.5, verticalAlign: 'middle', ...(summary.tone === 'idle' ? SIT_OUT_OUTLINE : {}) }}
+                  >
                     {summary.tag}
                   </Box>
                 )}
@@ -169,7 +174,7 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
               )}
             </Stack>
 
-            <Section title="What it saw" delay={80}>
+            <Section title={skipped ? 'Where things stood' : 'What it saw'} delay={80}>
               <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 2, display: 'grid', gap: 1.5 }}>
                 <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', alignItems: 'baseline' }}>
                   <Typography sx={{ ...displayType, fontSize: '2rem' }}>
@@ -283,21 +288,27 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
               </Typography>
             </Section>
 
-            <Stack spacing={1.25} sx={fadeUp(320)}>
-              <Reveal label="Exact message it received">{view.message}</Reveal>
-              {call.raw_response ? (
-                <Reveal label="Its raw reply">{call.raw_response}</Reveal>
-              ) : (
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                  {call.failure
-                    ? 'There was no reply text to show.'
-                    : 'Raw replies are recorded for rounds played from now on.'}
-                </Typography>
-              )}
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                The system prompt with the auction rules is the same for every agent and every round.
+            {skipped ? (
+              <Typography variant="body2" sx={{ ...fadeUp(320), color: 'text.secondary' }}>
+                No request went to the model this round, so there is no message or reply to show.
               </Typography>
-            </Stack>
+            ) : (
+              <Stack spacing={1.25} sx={fadeUp(320)}>
+                <Reveal label="Exact message it received">{view.message}</Reveal>
+                {call.raw_response ? (
+                  <Reveal label="Its raw reply">{call.raw_response}</Reveal>
+                ) : (
+                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                    {call.failure
+                      ? 'There was no reply text to show.'
+                      : 'Raw replies are recorded for rounds played from now on.'}
+                  </Typography>
+                )}
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  The system prompt with the auction rules is the same for every agent and every round.
+                </Typography>
+              </Stack>
+            )}
           </Stack>
         </Stack>
       )}

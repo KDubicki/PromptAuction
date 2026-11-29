@@ -112,6 +112,11 @@ export interface SessionBid {
   raw_response?: string | null
   /** Why there was no usable answer: no reply at all, or a reply without a readable bid. */
   failure?: 'no_reply' | 'unreadable' | null
+  /**
+   * How the auction took the call: leading, outbid, pass, not_higher,
+   * over_budget or no_answer. skipped_leading and skipped_budget mark an agent
+   * that was not asked: it held the lead, or its budget could not top the price.
+   */
   outcome: string | null
   won: boolean
   created_at: string | null

@@ -137,7 +137,7 @@ describe('GamePage', () => {
     expect(screen.getByText('Evening match · Live')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Golem Core' })).toBeInTheDocument()
     expect(screen.getByLabelText('Highest bid 120')).toBeInTheDocument()
-    expect(screen.getByRole('listitem', { name: 'Aurelia, leading' })).toHaveTextContent('Need it.')
+    expect(screen.getByRole('listitem', { name: 'Aurelia, leading, not asked this round' })).toHaveTextContent('Need it.')
     expect(screen.getByText(/^Agents now\./)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Lot 2, round by round' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Standings' })).toBeInTheDocument()

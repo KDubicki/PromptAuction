@@ -3,7 +3,16 @@ import { Box, Button, Stack, ToggleButton, ToggleButtonGroup, Typography } from 
 import ViewAgendaOutlinedIcon from '@mui/icons-material/ViewAgendaOutlined'
 import ViewModuleOutlinedIcon from '@mui/icons-material/ViewModuleOutlined'
 
-import { TONE_COLOR, describeCall, orderSeats, type SeatOrder } from '../../liveGame'
+import {
+  SIT_OUT_OUTLINE,
+  TONE_COLOR,
+  describeCall,
+  orderSeats,
+  sitOutReason,
+  sitsOut,
+  type SeatOrder,
+  type SitOut,
+} from '../../liveGame'
 import { fadeUp, ripple } from '../../motion'
 import { pluralize } from '../../plural'
 import { initials } from '../../replay'
@@ -111,6 +120,7 @@ function Haul({ items }: { items: OwnedItem[] }) {
 interface CallProps {
   name: string
   call: SessionBid | undefined
+  /** Waiting on its answer: the round is being played and the agent was asked. */
   waiting: boolean
   /** How many lines of the reason to show before it is cut off. */
   lines: number
@@ -131,7 +141,10 @@ function LastCall({ name, call, waiting, lines, onInspect }: CallProps) {
       <Typography sx={{ fontWeight: weights.bold, color: TONE_COLOR[summary.tone] }}>
         {summary.text}
         {summary.tag && (
-          <Box component="span" sx={{ fontWeight: 400, ml: 1, typography: 'caption' }}>
+          <Box
+            component="span"
+            sx={{ fontWeight: 400, ml: 1, typography: 'caption', ...(summary.tone === 'idle' ? SIT_OUT_OUTLINE : {}) }}
+          >
             {summary.tag}
           </Box>
         )}
@@ -184,6 +197,26 @@ function statusLabel(entry: RosterEntry, leading: boolean): string {
   return entry.version ? `Prompt v${entry.version}` : 'Agent'
 }
 
+/** A dashed tag on a seat the engine will not ask this round, and why. */
+function SitOutTag({ reason, budget, price }: { reason: SitOut; budget: number; price: number }) {
+  const why = sitOutReason(reason, budget, price)
+  return (
+    <Typography
+      variant="overline"
+      component="span"
+      data-figure
+      title={`Not asked this round: it ${why}`}
+      sx={{ ...SIT_OUT_OUTLINE, color: 'text.secondary', lineHeight: 1.8 }}
+    >
+      {reason === 'leading' ? 'Sits out' : `Sits out · ${why}`}
+    </Typography>
+  )
+}
+
+function seatLabel(name: string, leading: boolean, sitOut: SitOut | null): string {
+  return `${name}${leading ? ', leading' : ''}${sitOut ? ', not asked this round' : ''}`
+}
+
 interface SeatProps {
   entry: RosterEntry
   paddle: number
@@ -192,13 +225,18 @@ interface SeatProps {
   followed: boolean
   call: SessionBid | undefined
   waiting: boolean
+  /** Why the engine skips this agent in the round being played; null when it is asked or nothing is live. */
+  sitOut: SitOut | null
+  /** The price of the round being played. */
+  price: number
   onFollow?: () => void
   onInspect?: (call: SessionBid) => void
 }
 
-function seatFrame(leading: boolean, followed: boolean) {
+function seatFrame(leading: boolean, followed: boolean, sitOut: SitOut | null) {
   return {
     border: followed ? 2 : 1,
+    borderStyle: sitOut === 'budget' ? 'dashed' : 'solid',
     borderColor: followed ? 'secondary.main' : leading ? 'primary.main' : 'divider',
     bgcolor: 'background.paper',
     transition: 'border-color 300ms ease, box-shadow 300ms ease',
@@ -207,14 +245,15 @@ function seatFrame(leading: boolean, followed: boolean) {
 }
 
 /** A paddle card: seat number, name, what is left to spend, what it has won, and its last word. */
-function SeatCard({ entry, paddle, startBudget, leading, followed, call, waiting, onFollow, onInspect }: SeatProps) {
+function SeatCard({ entry, paddle, startBudget, leading, followed, call, waiting, sitOut, price, onFollow, onInspect }: SeatProps) {
+  const budget = entry.budget ?? startBudget
   return (
     <Stack
       component="li"
-      aria-label={`${entry.name}${leading ? ', leading' : ''}`}
+      aria-label={seatLabel(entry.name, leading, sitOut)}
       spacing={2}
       sx={{
-        ...seatFrame(leading, followed),
+        ...seatFrame(leading, followed, sitOut),
         p: { xs: 2, sm: 2.5 },
         borderRadius: 3,
         boxShadow: (t) => (leading ? `inset 0 3px 0 ${t.palette.primary.main}` : 'none'),
@@ -229,29 +268,33 @@ function SeatCard({ entry, paddle, startBudget, leading, followed, call, waiting
         <Typography variant="h5" component="h3" sx={{ ...displayType, fontSize: '1.875rem', overflowWrap: 'anywhere' }}>
           {entry.name}
         </Typography>
-        <Typography variant="overline" data-figure sx={{ color: leading ? 'primary.main' : 'text.secondary' }}>
-          {statusLabel(entry, leading)}
-        </Typography>
+        <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          <Typography variant="overline" data-figure sx={{ color: leading ? 'primary.main' : 'text.secondary' }}>
+            {statusLabel(entry, leading)}
+          </Typography>
+          {sitOut && <SitOutTag reason={sitOut} budget={budget} price={price} />}
+        </Stack>
       </Stack>
 
-      <Budget budget={entry.budget ?? startBudget} startBudget={startBudget} size="2.25rem" />
+      <Budget budget={budget} startBudget={startBudget} size="2.25rem" />
       <Haul items={entry.items} />
 
       <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1.75, mt: 'auto !important' }}>
-        <LastCall name={entry.name} call={call} waiting={waiting} lines={3} onInspect={onInspect} />
+        <LastCall name={entry.name} call={call} waiting={waiting && !sitOut} lines={3} onInspect={onInspect} />
       </Box>
     </Stack>
   )
 }
 
 /** The same seat on one line, for a big room where cards would scroll for ever. */
-function SeatRow({ entry, paddle, startBudget, leading, followed, call, waiting, onFollow, onInspect }: SeatProps) {
+function SeatRow({ entry, paddle, startBudget, leading, followed, call, waiting, sitOut, price, onFollow, onInspect }: SeatProps) {
+  const budget = entry.budget ?? startBudget
   return (
     <Box
       component="li"
-      aria-label={`${entry.name}${leading ? ', leading' : ''}`}
+      aria-label={seatLabel(entry.name, leading, sitOut)}
       sx={{
-        ...seatFrame(leading, followed),
+        ...seatFrame(leading, followed, sitOut),
         borderRadius: 2,
         borderLeft: 3,
         borderLeftColor: leading ? 'primary.main' : followed ? 'secondary.main' : 'divider',
@@ -273,12 +316,17 @@ function SeatRow({ entry, paddle, startBudget, leading, followed, call, waiting,
           {statusLabel(entry, leading)}
           {` · ${pluralize(entry.items.length, 'item')}`}
         </Typography>
+        {sitOut && (
+          <Box>
+            <SitOutTag reason={sitOut} budget={budget} price={price} />
+          </Box>
+        )}
       </Stack>
       <Box sx={{ gridColumn: { xs: '1 / -1', md: 'auto' }, order: { xs: 3, md: 0 } }}>
-        <Budget budget={entry.budget ?? startBudget} startBudget={startBudget} size="1.5rem" />
+        <Budget budget={budget} startBudget={startBudget} size="1.5rem" />
       </Box>
       <Box sx={{ gridColumn: { xs: '1 / -1', md: 'auto' }, order: { xs: 4, md: 0 }, minWidth: 0 }}>
-        <LastCall name={entry.name} call={call} waiting={waiting} lines={1} onInspect={onInspect} />
+        <LastCall name={entry.name} call={call} waiting={waiting && !sitOut} lines={1} onInspect={onInspect} />
       </Box>
       <Box sx={{ justifySelf: 'end' }}>{onFollow && <FollowButton name={entry.name} followed={followed} onFollow={onFollow} />}</Box>
     </Box>
@@ -300,6 +348,11 @@ interface Props {
   startBudget: number
   calls: Map<string, SessionBid>
   leaderRef: string | null
+  /**
+   * The price of the round being played, when one is: seats the engine will not
+   * ask in it get a tag saying so. Leave it out for a lot that has closed.
+   */
+  price?: number | null
   followedRef?: string | null
   waiting?: boolean
   /** A line under the heading on what the seats show and what can be done with them. */
@@ -309,7 +362,18 @@ interface Props {
 }
 
 /** The bidders in the room, each with their budget, their haul and their last word. */
-export function AgentSeats({ roster, startBudget, calls, leaderRef, followedRef = null, waiting = false, note, onFollow, onInspect }: Props) {
+export function AgentSeats({
+  roster,
+  startBudget,
+  calls,
+  leaderRef,
+  price = null,
+  followedRef = null,
+  waiting = false,
+  note,
+  onFollow,
+  onInspect,
+}: Props) {
   const headingId = useId()
   const [order, setOrder] = useState<SeatOrder>('seat')
   const [view, setView] = useStoredState<SeatView>('promptauction:seat-view', 'cards', VIEWS)
@@ -390,6 +454,8 @@ export function AgentSeats({ roster, startBudget, calls, leaderRef, followedRef 
             followed={entry.player_ref === followedRef}
             call={calls.get(entry.player_ref) ?? calls.get(entry.name)}
             waiting={waiting}
+            sitOut={price === null ? null : sitsOut(entry, leaderRef, price, startBudget)}
+            price={price ?? 0}
             onFollow={onFollow ? () => onFollow(entry.player_ref) : undefined}
             onInspect={onInspect}
           />

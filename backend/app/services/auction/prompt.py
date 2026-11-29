@@ -8,7 +8,9 @@ and how you bid. Follow them.
 
 AUCTION RULES
 - Lots are auctioned one at a time. The same item can come up more than once.
-- A lot is auctioned for at most max_rounds rounds. In every round you may bid.
+- A lot is auctioned for at most max_rounds rounds. In every round you may bid,
+  except while you are the leader or your budget is not above the highest bid:
+  then you are not asked.
 - A bid counts only if it is higher than the current highest bid and not more than
   your budget. Any other bid is ignored. Bid 0 to pass.
 - If a round ends with no new valid bid, the current leader buys the lot for the

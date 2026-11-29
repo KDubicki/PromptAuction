@@ -9,6 +9,9 @@ import {
   pickSession,
   watchableSessions,
   orderSeats,
+  sitOutOf,
+  sitOutReason,
+  sitsOut,
   summarizeLots,
 } from './liveGame'
 import { bid, liveSession, lot } from './test/liveFixtures'
@@ -81,12 +84,42 @@ describe('describeCall', () => {
     [{ outcome: 'not_higher' }, 'Bids 10', 'Too low', 'rejected'],
     [{ outcome: 'over_budget' }, 'Bids 10', 'Over budget', 'rejected'],
     [{ outcome: 'no_answer', bid: null }, 'No answer', null, 'muted'],
+    [{ outcome: 'skipped_leading', bid: null }, 'Sits out', 'Holds the lead', 'idle'],
+    [{ outcome: 'skipped_budget', bid: null }, 'Sits out', 'Can’t top the price', 'idle'],
   ])('%o reads as %s', (overrides, text, tag, tone) => {
     expect(describeCall(bid(overrides))).toEqual({ text, tag, tone })
   })
 
   it('shows a missing amount as zero', () => {
     expect(describeCall(bid({ outcome: 'outbid', bid: null })).text).toBe('Bids 0')
+  })
+})
+
+describe('sit-outs', () => {
+  it('reads why a call was not made from its outcome', () => {
+    expect(sitOutOf(bid({ outcome: 'skipped_leading' }))).toBe('leading')
+    expect(sitOutOf(bid({ outcome: 'skipped_budget' }))).toBe('budget')
+    expect(sitOutOf(bid({ outcome: 'pass' }))).toBeNull()
+    expect(sitOutOf(bid({ outcome: null }))).toBeNull()
+  })
+
+  it('skips the leader whatever its budget, and any budget that cannot top the price', () => {
+    expect(sitsOut({ player_ref: 'p1', budget: 900 }, 'p1', 120, 1000)).toBe('leading')
+    expect(sitsOut({ player_ref: 'p2', budget: 120 }, 'p1', 120, 1000)).toBe('budget')
+    expect(sitsOut({ player_ref: 'p2', budget: 119 }, 'p1', 120, 1000)).toBe('budget')
+    expect(sitsOut({ player_ref: 'p2', budget: 121 }, 'p1', 120, 1000)).toBeNull()
+  })
+
+  it('asks everyone with points before the first bid, using the starting budget when none is recorded', () => {
+    expect(sitsOut({ player_ref: 'p1', budget: 0 }, null, 0, 1000)).toBe('budget')
+    expect(sitsOut({ player_ref: 'p1', budget: null }, null, 0, 1000)).toBeNull()
+    expect(sitsOut({ player_ref: 'p1', budget: null }, null, 1000, 1000)).toBe('budget')
+  })
+
+  it('says why in a few words', () => {
+    expect(sitOutReason('leading', 500, 120)).toBe('holds the lead')
+    expect(sitOutReason('budget', 80, 120)).toBe('can’t top 120')
+    expect(sitOutReason('budget', 0, 0)).toBe('no points left')
   })
 })
 

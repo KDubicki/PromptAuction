@@ -90,9 +90,17 @@ describe('agentDiary', () => {
 
   it('sums the diary up', () => {
     const summary = summarizeDiary(agentDiary(session, bids, session.roster[0]))
-    expect(summary).toMatchObject({ bought: 1, spent: 30, valid: 2, passes: 3, rejected: 1, silent: 0 })
+    expect(summary).toMatchObject({ bought: 1, spent: 30, valid: 2, passes: 3, rejected: 1, silent: 0, satOut: 0 })
     expect(summary.avgSeconds).toBeCloseTo(7 / 6)
     expect(summarizeDiary([]).avgSeconds).toBeNull()
+  })
+
+  it('counts the rounds the agent was not asked, and leaves them out of the answer time', () => {
+    const summary = summarizeDiary(
+      agentDiary(session, [bid({ lot_number: 2, round: 2, outcome: 'skipped_leading', bid: null, response_ms: null })], session.roster[0]),
+    )
+    expect(summary).toMatchObject({ satOut: 1, silent: 0, valid: 0 })
+    expect(summary.avgSeconds).toBeNull()
   })
 
   it('matches a call by name when it has no player ref', () => {
@@ -119,11 +127,26 @@ describe('lastRoundTally', () => {
       bid({ round: 2, player_ref: 'p4', outcome: null, bid: null, failure: 'no_reply' }),
       bid({ round: 2, player_ref: 'p5', outcome: 'over_budget', bid: 9000 }),
     ]
-    expect(lastRoundTally(lotBids)).toEqual({ round: 2, bids: 3, passes: 1, silent: 1 })
+    expect(lastRoundTally(lotBids)).toEqual({ round: 2, bids: 3, passes: 1, silent: 1, satOut: 0 })
+  })
+
+  it('counts agents that were not asked apart from silent ones', () => {
+    const lotBids = [
+      bid({ round: 2, player_ref: 'p1', outcome: 'skipped_leading', bid: null }),
+      bid({ round: 2, player_ref: 'p2', outcome: 'skipped_budget', bid: null }),
+      bid({ round: 2, player_ref: 'p3', outcome: 'pass', bid: 0 }),
+    ]
+    expect(lastRoundTally(lotBids)).toEqual({ round: 2, bids: 0, passes: 1, silent: 0, satOut: 2 })
   })
 
   it('counts a winning call as a bid', () => {
-    expect(lastRoundTally([bid({ round: 1, outcome: 'won', won: true })])).toEqual({ round: 1, bids: 1, passes: 0, silent: 0 })
+    expect(lastRoundTally([bid({ round: 1, outcome: 'won', won: true })])).toEqual({
+      round: 1,
+      bids: 1,
+      passes: 0,
+      silent: 0,
+      satOut: 0,
+    })
   })
 
   it('has nothing to say before the first round settles', () => {

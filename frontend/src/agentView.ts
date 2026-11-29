@@ -88,6 +88,12 @@ export function explainCall(call: SessionBid, state: AgentState, budget: number,
       return `Ignored. ${bid} is not higher than the highest bid of ${price}.`
     case 'over_budget':
       return `Ignored. ${bid} is more than its budget of ${budget}.`
+    case 'skipped_leading':
+      return `Not asked. It held the highest bid of ${price}, and an agent is never asked to outbid itself.`
+    case 'skipped_budget':
+      return budget === 0
+        ? 'Not asked. It had no points left, so no bid it could make would count.'
+        : `Not asked. Its budget of ${budget} is not above the highest bid of ${price}, so no bid it could make would count.`
     default:
       if (call.failure === 'unreadable') return 'Ignored. The reply had no readable JSON with a bid.'
       if (call.failure === 'no_reply' || (call.response_ms ?? 0) >= 30000) {

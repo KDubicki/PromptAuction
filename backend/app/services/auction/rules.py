@@ -4,15 +4,20 @@ from typing import Any
 
 from app.services.auction.decision import Decision
 
+SKIPPED_LEADING = "skipped_leading"
+SKIPPED_BUDGET = "skipped_budget"
+SKIPPED = frozenset({SKIPPED_LEADING, SKIPPED_BUDGET})
+
 
 @dataclass(frozen=True)
 class Answer:
     player_ref: str
     name: str
     decision: Decision | None
-    response_ms: float
+    response_ms: float | None
     raw_response: str | None = None
     failure: str | None = None
+    skipped: str | None = None
 
 
 @dataclass
@@ -25,6 +30,30 @@ class RoundResult:
     lots: list[dict[str, Any]]
     roster: list[dict[str, Any]]
     finished: bool
+
+
+def skip_reason(entry: dict[str, Any], auction: dict[str, Any]) -> str | None:
+    """Why a player is not asked this round, or None when it is.
+
+    The leader would only be bidding against itself, and a budget no higher than
+    the highest bid cannot make a bid that counts.
+    """
+    leader_ref = auction.get("leader_ref")
+    if leader_ref is not None and entry["player_ref"] == leader_ref:
+        return SKIPPED_LEADING
+    if entry["budget"] <= auction["highest_bid"]:
+        return SKIPPED_BUDGET
+    return None
+
+
+def skipped_answer(entry: dict[str, Any], reason: str) -> Answer:
+    return Answer(
+        player_ref=entry["player_ref"],
+        name=entry.get("name", ""),
+        decision=None,
+        response_ms=None,
+        skipped=reason,
+    )
 
 
 def classify(decision: Decision | None, highest_bid: int, budget: int) -> str:
@@ -61,11 +90,14 @@ def resolve_round(session: dict[str, Any], answers: list[Answer]) -> RoundResult
     budgets = {p["player_ref"]: p["budget"] for p in roster}
 
     outcomes = {
-        a.player_ref: classify(a.decision, auction["highest_bid"], budgets.get(a.player_ref, 0))
+        a.player_ref: a.skipped
+        or classify(a.decision, auction["highest_bid"], budgets.get(a.player_ref, 0))
         for a in answers
     }
 
-    if answers and all(o == "no_answer" for o in outcomes.values()):
+    # A round is void only when everyone who was asked failed to answer.
+    asked = [o for o in outcomes.values() if o not in SKIPPED]
+    if asked and all(o == "no_answer" for o in asked):
         auction["void_rounds"] += 1
         return RoundResult(outcomes, True, None, False, auction, lots, roster, False)
 
@@ -76,7 +108,7 @@ def resolve_round(session: dict[str, Any], answers: list[Answer]) -> RoundResult
     price = 0
 
     if valid:
-        winner = min(valid, key=lambda a: (-a.decision.bid, a.response_ms))  # type: ignore[union-attr]
+        winner = min(valid, key=lambda a: (-a.decision.bid, a.response_ms or 0.0))  # type: ignore[union-attr]
         for a in valid:
             outcomes[a.player_ref] = "leading" if a is winner else "outbid"
         auction["highest_bid"] = winner.decision.bid  # type: ignore[union-attr]

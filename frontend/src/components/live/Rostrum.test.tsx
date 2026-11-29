@@ -110,6 +110,39 @@ describe('Rostrum', () => {
     expect(screen.getByText('Round 1: 0 bids · 2 passes · 1 no answer')).toBeInTheDocument()
   })
 
+  it('says who the engine asks this round and who sits it out', () => {
+    const session = liveSession()
+    session.roster.push({ ...session.roster[1], player_ref: 'p3', name: 'Morrow', budget: 100 })
+    const { rerender } = render(<Rostrum session={session} lot={session.lots[1]} />)
+    expect(screen.getByTestId('asking-line')).toHaveTextContent(
+      'Round 3: asking 1 of 3 agents. Sitting out: Aurelia (holds the lead), Morrow (can’t top 120)',
+    )
+
+    rerender(<Rostrum session={{ ...session, status: 'paused' }} lot={session.lots[1]} />)
+    expect(screen.queryByTestId('asking-line')).not.toBeInTheDocument()
+
+    const open = liveSession({
+      auction: { lot_number: 2, current_round: 1, highest_bid: 0, leader_ref: null, leader_name: null, void_rounds: 0 },
+    })
+    rerender(<Rostrum session={open} lot={open.lots[1]} />)
+    expect(screen.queryByTestId('asking-line')).not.toBeInTheDocument()
+  })
+
+  it('counts agents that sat the last round out', () => {
+    const session = liveSession()
+    render(
+      <Rostrum
+        session={session}
+        lot={session.lots[1]}
+        bids={[
+          bid({ lot_number: 2, round: 2, outcome: 'leading', bid: 120 }),
+          bid({ lot_number: 2, round: 2, player_ref: 'p2', outcome: 'skipped_budget', bid: null }),
+        ]}
+      />,
+    )
+    expect(screen.getByText('Round 2: 1 bid · 0 passes · 1 sat out')).toBeInTheDocument()
+  })
+
   it('sets the lot number as a watermark', () => {
     const session = liveSession()
     const { container } = render(<Rostrum session={session} lot={session.lots[1]} />)

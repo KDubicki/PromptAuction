@@ -218,6 +218,20 @@ describe('AgentDiary', () => {
     expect(row).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('marks the rounds the agent sat out and counts them', () => {
+    const sitOuts = [
+      bid({ lot_number: 1, round: 1, bid: 40, outcome: 'leading', won: true }),
+      bid({ lot_number: 1, round: 2, bid: null, reason: null, response_ms: null, outcome: 'skipped_leading' }),
+      bid({ lot_number: 2, round: 2, bid: null, reason: null, response_ms: null, outcome: 'skipped_budget' }),
+    ]
+    render(
+      <AgentDiary name="Aurelia" entries={agentDiary(session, sitOuts, session.roster[0])} selectedLot={1} onWatch={vi.fn()} onInspect={vi.fn()} />,
+    )
+    expect(screen.getByTitle('Round 2: Sits out, holds the lead')).toHaveTextContent('out')
+    expect(screen.getByTitle('Round 2: Sits out, can’t top the price')).toHaveTextContent('out')
+    expect(screen.getByText('Sat out')).toBeInTheDocument()
+  })
+
   it('handles an agent with no calls and no closed lots', () => {
     const fresh = liveSession({ lots: [lot({ number: 1, status: 'sold', sold_to: 'p2', sold_to_name: 'Kestrel', price: 5 })] })
     const { rerender } = render(

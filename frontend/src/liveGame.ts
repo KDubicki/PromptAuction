@@ -61,7 +61,7 @@ export function latestCalls(bids: SessionBid[]): Map<string, SessionBid> {
   return latest
 }
 
-export type CallTone = 'won' | 'lead' | 'plain' | 'muted' | 'rejected'
+export type CallTone = 'won' | 'lead' | 'plain' | 'muted' | 'rejected' | 'idle'
 
 export const TONE_COLOR: Record<CallTone, string> = {
   won: 'primary.main',
@@ -69,6 +69,49 @@ export const TONE_COLOR: Record<CallTone, string> = {
   plain: 'text.primary',
   muted: 'text.secondary',
   rejected: 'error.main',
+  idle: 'text.secondary',
+}
+
+/** Why the engine did not ask an agent: it held the lead, or its budget could not top the price. */
+export type SitOut = 'leading' | 'budget'
+
+const SKIPPED: Record<string, SitOut> = { skipped_leading: 'leading', skipped_budget: 'budget' }
+
+/** Why an agent was not asked in the round of this call, or null when it was asked. */
+export function sitOutOf(bid: Pick<SessionBid, 'outcome'>): SitOut | null {
+  return SKIPPED[bid.outcome ?? ''] ?? null
+}
+
+/**
+ * Whether the engine skips an agent in the round being played, by its own rule:
+ * the leader is never asked to outbid itself, and a budget no higher than the
+ * price cannot make a bid that counts.
+ */
+export function sitsOut(
+  entry: Pick<RosterEntry, 'player_ref' | 'budget'>,
+  leaderRef: string | null,
+  price: number,
+  startBudget: number,
+): SitOut | null {
+  if (leaderRef !== null && entry.player_ref === leaderRef) return 'leading'
+  if ((entry.budget ?? startBudget) <= price) return 'budget'
+  return null
+}
+
+/** A dashed outline marks a call that was never made: the agent sat the round out. */
+export const SIT_OUT_OUTLINE = {
+  px: 0.75,
+  border: 1,
+  borderStyle: 'dashed',
+  borderColor: 'text.disabled',
+  borderRadius: 1,
+  whiteSpace: 'nowrap',
+} as const
+
+/** The short reason an agent sits a round out, as a seat or a status line says it. */
+export function sitOutReason(reason: SitOut, budget: number, price: number): string {
+  if (reason === 'leading') return 'holds the lead'
+  return budget === 0 ? 'no points left' : `can’t top ${price}`
 }
 
 export interface CallSummary {
@@ -92,6 +135,10 @@ export function describeCall(bid: SessionBid): CallSummary {
       return { text: amount, tag: 'Too low', tone: 'rejected' }
     case 'over_budget':
       return { text: amount, tag: 'Over budget', tone: 'rejected' }
+    case 'skipped_leading':
+      return { text: 'Sits out', tag: 'Holds the lead', tone: 'idle' }
+    case 'skipped_budget':
+      return { text: 'Sits out', tag: 'Can’t top the price', tone: 'idle' }
     default:
       return { text: 'No answer', tag: null, tone: 'muted' }
   }

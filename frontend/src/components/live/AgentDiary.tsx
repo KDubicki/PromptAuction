@@ -6,7 +6,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { Figure } from '../Figure'
 import { Panel } from '../Panel'
 import { Monogram } from './AgentSeats'
-import { TONE_COLOR, describeCall, formatSeconds } from '../../liveGame'
+import { SIT_OUT_OUTLINE, TONE_COLOR, describeCall, formatSeconds, sitOutOf } from '../../liveGame'
 import { fadeUp } from '../../motion'
 import { pluralize } from '../../plural'
 import { summarizeDiary, type DiaryEntry } from '../../replay'
@@ -23,8 +23,14 @@ interface Props {
 
 function CallChip({ call, onInspect }: { call: SessionBid; onInspect: (call: SessionBid) => void }) {
   const summary = describeCall(call)
-  const label =
-    call.outcome === 'pass' ? 'pass' : call.outcome === 'no_answer' || (call.bid === null && !call.won) ? '–' : String(call.bid)
+  const sitOut = sitOutOf(call) !== null
+  const label = sitOut
+    ? 'out'
+    : call.outcome === 'pass'
+      ? 'pass'
+      : call.outcome === 'no_answer' || (call.bid === null && !call.won)
+        ? '–'
+        : String(call.bid)
   const filled = summary.tone === 'won'
   return (
     <Box component="li">
@@ -46,6 +52,7 @@ function CallChip({ call, onInspect }: { call: SessionBid; onInspect: (call: Ses
         px: 0.75,
         borderRadius: 1,
         border: 1,
+        borderStyle: sitOut ? 'dashed' : 'solid',
         borderColor: summary.tone === 'lead' || filled ? 'primary.main' : summary.tone === 'rejected' ? 'error.main' : 'divider',
         bgcolor: filled ? 'primary.main' : 'transparent',
         color: filled ? 'primary.contrastText' : TONE_COLOR[summary.tone],
@@ -208,7 +215,10 @@ function DiaryRow({
                 <Typography variant="body2" sx={{ color: TONE_COLOR[summary.tone], fontWeight: 600 }}>
                   {summary.text}
                   {summary.tag && (
-                    <Box component="span" sx={{ typography: 'caption', fontWeight: 400, ml: 1 }}>
+                    <Box
+                      component="span"
+                      sx={{ typography: 'caption', fontWeight: 400, ml: 1, ...(summary.tone === 'idle' ? SIT_OUT_OUTLINE : {}) }}
+                    >
                       {summary.tag}
                     </Box>
                   )}
@@ -257,6 +267,7 @@ export function AgentDiary({ name, entries, selectedLot, onWatch, onInspect }: P
         <Figure label="Passes" value={summary.passes} />
         <Figure label="Rejected" value={summary.rejected} />
         <Figure label="No answer" value={summary.silent} />
+        {summary.satOut > 0 && <Figure label="Sat out" value={summary.satOut} />}
         {summary.avgSeconds !== null && <Figure label="Avg answer" value={summary.avgSeconds.toFixed(1)} suffix="s" />}
       </Stack>
       {entries.length === 0 ? (

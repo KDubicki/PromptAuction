@@ -260,6 +260,7 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
         startBudget={session.settings.budget}
         calls={seats.calls}
         leaderRef={seats.leaderRef}
+        price={isLiveView && session.auction ? session.auction.highest_bid : null}
         followedRef={followed?.player_ref ?? null}
         waiting={isLiveView && session.status === 'running'}
         onFollow={toggleFollow}

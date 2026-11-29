@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Box, Card, Stack, Typography } from '@mui/material'
 
+import { sitOutReason, sitsOut } from '../../liveGame'
 import { useCountUp } from '../../motion'
 import { pluralize } from '../../plural'
 import { lastRoundTally, priceStory } from '../../replay'
@@ -171,7 +172,25 @@ function tallyLine(lotBids: SessionBid[]): string | null {
   if (!tally) return null
   const parts = [pluralize(tally.bids, 'bid'), `${tally.passes} ${tally.passes === 1 ? 'pass' : 'passes'}`]
   if (tally.silent > 0) parts.push(`${tally.silent} no answer`)
+  if (tally.satOut > 0) parts.push(`${tally.satOut} sat out`)
   return `Round ${tally.round}: ${parts.join(' · ')}`
+}
+
+/**
+ * Who the engine asks in the round being played, and who sits it out: the
+ * leader, and every agent whose budget cannot top the price.
+ */
+function askingLine(session: GameSession): string | null {
+  const auction = session.auction
+  if (!auction || session.status !== 'running') return null
+  const startBudget = session.settings.budget
+  const out = session.roster.flatMap((entry) => {
+    const reason = sitsOut(entry, auction.leader_ref ?? null, auction.highest_bid, startBudget)
+    return reason ? [`${entry.name} (${sitOutReason(reason, entry.budget ?? startBudget, auction.highest_bid)})`] : []
+  })
+  if (out.length === 0) return null
+  const asked = session.roster.length - out.length
+  return `Round ${auction.current_round}: asking ${asked} of ${pluralize(session.roster.length, 'agent')}. Sitting out: ${out.join(', ')}`
 }
 
 interface Props {
@@ -191,6 +210,7 @@ export function Rostrum({ session, lot, bids = [] }: Props) {
   const leader = auction?.leader_name ?? null
   const story = price > 0 ? priceStory(bids) : null
   const tally = tallyLine(bids)
+  const asking = askingLine(session)
 
   return (
     <Card
@@ -290,6 +310,11 @@ export function Rostrum({ session, lot, bids = [] }: Props) {
             {tally && (
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                 {tally}
+              </Typography>
+            )}
+            {asking && (
+              <Typography variant="caption" data-testid="asking-line" sx={{ color: 'text.secondary' }}>
+                {asking}
               </Typography>
             )}
           </Stack>

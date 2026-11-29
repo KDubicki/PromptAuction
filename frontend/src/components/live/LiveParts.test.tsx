@@ -51,6 +51,49 @@ describe('AgentSeats', () => {
     expect(screen.getAllByText('No calls on this lot')).toHaveLength(2)
   })
 
+  it('tags the agents the engine will not ask in the round being played', () => {
+    const session = liveSession()
+    session.roster.push(
+      { ...session.roster[1], player_ref: 'p3', name: 'Morrow', budget: 120 },
+      { ...session.roster[1], player_ref: 'p4', name: 'Wren', budget: 0 },
+    )
+    render(<AgentSeats roster={session.roster} startBudget={1000} calls={new Map()} leaderRef="p1" price={120} waiting />)
+
+    const aurelia = screen.getByRole('listitem', { name: 'Aurelia, leading, not asked this round' })
+    expect(within(aurelia).getByText('Sits out')).toHaveAttribute('title', 'Not asked this round: it holds the lead')
+    expect(within(aurelia).getByText('No calls on this lot')).toBeInTheDocument()
+
+    const morrow = screen.getByRole('listitem', { name: 'Morrow, not asked this round' })
+    expect(within(morrow).getByText('Sits out · can’t top 120')).toBeInTheDocument()
+    const wren = screen.getByRole('listitem', { name: 'Wren, not asked this round' })
+    expect(within(wren).getByText('Sits out · no points left')).toBeInTheDocument()
+
+    const kestrel = screen.getByRole('listitem', { name: 'Kestrel' })
+    expect(within(kestrel).queryByText(/Sits out/)).not.toBeInTheDocument()
+    expect(within(kestrel).getByText('Thinking about the first call')).toBeInTheDocument()
+  })
+
+  it('tags sit-outs in rows too, and leaves a closed lot untagged', async () => {
+    window.localStorage.clear()
+    const session = liveSession()
+    const { rerender } = render(<AgentSeats roster={session.roster} startBudget={1000} calls={new Map()} leaderRef="p1" price={120} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Rows' }))
+    expect(within(screen.getByRole('listitem', { name: 'Aurelia, leading, not asked this round' })).getByText('Sits out')).toBeInTheDocument()
+
+    rerender(<AgentSeats roster={session.roster} startBudget={1000} calls={new Map()} leaderRef="p1" />)
+    expect(screen.getByRole('listitem', { name: 'Aurelia, leading' })).not.toHaveTextContent('Sits out')
+    window.localStorage.clear()
+  })
+
+  it('shows a call the agent sat out with its reason', () => {
+    const session = liveSession()
+    const calls = latestCalls([bid({ round: 3, outcome: 'skipped_leading', bid: null, reason: null, response_ms: null })])
+    render(<AgentSeats roster={session.roster} startBudget={1000} calls={calls} leaderRef="p1" />)
+    const aurelia = screen.getByRole('listitem', { name: 'Aurelia, leading' })
+    expect(within(aurelia).getByText('Holds the lead')).toBeInTheDocument()
+    expect(aurelia).toHaveTextContent('Sits out')
+  })
+
   it('falls back to the starting budget and matches calls by name', () => {
     const session = liveSession()
     session.roster[1] = { ...session.roster[1], budget: null, version: null }
@@ -184,6 +227,43 @@ describe('RoomTranscript', () => {
     expect(screen.queryByText(/passed:/)).not.toBeInTheDocument()
   })
 
+  it('marks agents that were not asked, counts them apart and folds them away', async () => {
+    render(
+      <RoomTranscript
+        lotNumber={2}
+        maxRounds={5}
+        bids={[
+          bid({ round: 2, player_id: 'Kestrel', player_ref: 'p2', outcome: 'leading', bid: 140, response_ms: 800 }),
+          bid({ round: 2, outcome: 'skipped_leading', bid: null, reason: null, response_ms: null }),
+          bid({ round: 2, player_id: 'Morrow', player_ref: 'p3', outcome: 'skipped_budget', bid: null, reason: null, response_ms: null }),
+        ]}
+      />,
+    )
+    expect(screen.getByText('1 call · 2 sat out')).toBeInTheDocument()
+    expect(screen.getAllByText('Sits out')).toHaveLength(2)
+    expect(screen.getByText('Holds the lead')).toBeInTheDocument()
+    expect(screen.getByText('Can’t top the price')).toBeInTheDocument()
+    const names = within(screen.getByRole('heading', { name: 'Round 2' }).parentElement as HTMLElement)
+      .getAllByRole('listitem')
+      .map((li) => li.firstChild?.textContent)
+    expect(names).toEqual(['Kestrel', 'Aurelia', 'Morrow'])
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Hide sit-outs' }))
+    expect(screen.queryByText('Sits out')).not.toBeInTheDocument()
+    expect(screen.getByText('2 sat out: Aurelia, Morrow')).toBeInTheDocument()
+  })
+
+  it('names the toggle after what it hides', () => {
+    render(
+      <RoomTranscript
+        lotNumber={2}
+        maxRounds={5}
+        bids={[bid({ round: 2, outcome: 'skipped_leading', bid: null }), bid({ round: 2, player_ref: 'p2', player_id: 'Kestrel', outcome: 'pass', bid: 0 })]}
+      />,
+    )
+    expect(screen.getByRole('switch', { name: 'Hide passes and sit-outs' })).toBeInTheDocument()
+  })
+
   it('offers no pass toggle when nobody passed', () => {
     render(<RoomTranscript lotNumber={1} maxRounds={5} bids={[bid()]} />)
     expect(screen.queryByRole('switch', { name: 'Hide passes' })).not.toBeInTheDocument()
@@ -203,7 +283,7 @@ describe('RoomTranscript', () => {
 
   it('explains an empty lot', () => {
     render(<RoomTranscript lotNumber={1} maxRounds={5} bids={[]} />)
-    expect(screen.getByText('No calls yet. Each round, every agent answers at once.')).toBeInTheDocument()
+    expect(screen.getByText('No calls yet. Each round, every agent that can still raise answers at once.')).toBeInTheDocument()
   })
 })
 

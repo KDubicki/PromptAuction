@@ -204,9 +204,141 @@ async def test_sale_charges_budget_and_marks_winning_bid(mock_db, monkeypatch: p
     assert [(b["round"], b["player_ref"], b["outcome"], b["won"]) for b in bids] == [
         (1, "pref-a", "leading", True),
         (1, "pref-b", "outbid", False),
-        (2, "pref-a", "pass", False),
+        (2, "pref-a", "skipped_leading", False),
         (2, "pref-b", "pass", False),
     ]
+
+
+async def _lead(mock_db, session: dict, *, price: int, leader: tuple[str, str], round_: int = 2) -> None:
+    ref, name = leader
+    session["auction"].update(current_round=round_, highest_bid=price, leader_ref=ref, leader_name=name)
+    await mock_db.game_sessions.update_one({"_id": session["_id"]}, {"$set": {"auction": session["auction"]}})
+
+
+async def test_leader_is_not_asked_and_is_marked_as_sitting_out(
+    mock_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = await _make_session(mock_db)
+    await _lead(mock_db, session, price=10, leader=("pref-a", "Aurelia"))
+    ask = _patch_answers(monkeypatch, (_reply(50), 50.0), (_reply(20, "my turn"), 40.0))
+
+    await GameEngineService()._run_iteration(session)
+
+    assert ask.await_count == 1
+    assert "BETA-INSTRUCTIONS" in ask.await_args.kwargs["user"]
+    alpha, beta = await _bids(mock_db)
+    fields = ("player_ref", "round", "bid", "reason", "response_ms", "raw_response", "failure")
+    assert {k: alpha[k] for k in fields} == {
+        "player_ref": "pref-a",
+        "round": 2,
+        "bid": None,
+        "reason": None,
+        "response_ms": None,
+        "raw_response": None,
+        "failure": None,
+    }
+    assert (alpha["outcome"], alpha["won"]) == ("skipped_leading", False)
+    assert (beta["outcome"], beta["bid"]) == ("leading", 20)
+    updated = await _reload(mock_db, session)
+    assert updated["auction"]["leader_ref"] == "pref-b"
+    assert updated["auction"]["highest_bid"] == 20
+
+
+async def test_player_whose_budget_does_not_beat_the_price_is_not_asked(
+    mock_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    roster = [
+        _player("pref-a", "Aurelia", "ALPHA-INSTRUCTIONS"),
+        _player("pref-b", "Kestrel", "BETA-INSTRUCTIONS", budget=40),
+        _player("pref-c", "Morrow", "GAMMA-INSTRUCTIONS", budget=39),
+        _player("pref-d", "Wren", "DELTA-INSTRUCTIONS", budget=41),
+    ]
+    session = await _make_session(mock_db, roster=roster)
+    await _lead(mock_db, session, price=40, leader=("pref-a", "Aurelia"))
+    ask = _answers({"DELTA-INSTRUCTIONS": (_reply(0, "too rich"), 30.0)})
+    monkeypatch.setattr(llm_service, "ask_player", ask)
+
+    await GameEngineService()._run_iteration(session)
+
+    assert ask.await_count == 1
+    outcomes = {b["player_ref"]: b["outcome"] for b in await _bids(mock_db)}
+    assert outcomes == {
+        "pref-a": "skipped_leading",
+        "pref-b": "skipped_budget",
+        "pref-c": "skipped_budget",
+        "pref-d": "pass",
+    }
+    updated = await _reload(mock_db, session)
+    assert updated["lots"][0]["sold_to"] == "pref-a"
+    assert updated["roster"][0]["budget"] == 60
+
+
+async def test_round_with_nobody_to_ask_settles_without_calling_the_model(
+    mock_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    roster = [
+        _player("pref-a", "Aurelia", "ALPHA-INSTRUCTIONS"),
+        _player("pref-b", "Kestrel", "BETA-INSTRUCTIONS", budget=25),
+    ]
+    session = await _make_session(mock_db, roster=roster)
+    await mock_db.player_bids.insert_one(
+        {
+            "session_id": str(session["_id"]),
+            "lot_number": 1,
+            "round": 1,
+            "player_ref": "pref-a",
+            "outcome": "leading",
+        }
+    )
+    await _lead(mock_db, session, price=30, leader=("pref-a", "Aurelia"))
+    ask = AsyncMock()
+    monkeypatch.setattr(llm_service, "ask_player", ask)
+
+    await GameEngineService()._run_iteration(session)
+
+    ask.assert_not_called()
+    updated = await _reload(mock_db, session)
+    assert updated["lots"][0]["sold_to"] == "pref-a"
+    assert updated["auction"]["lot_number"] == 2
+    assert updated["auction"]["void_rounds"] == 0
+    won = await mock_db.player_bids.find_one({"round": 1, "player_ref": "pref-a"})
+    assert won["won"] is True
+    sat_out = await mock_db.player_bids.find({"round": 2}).sort("player_ref", 1).to_list(length=None)
+    assert [b["outcome"] for b in sat_out] == ["skipped_leading", "skipped_budget"]
+
+
+async def test_empty_budgets_sit_out_and_the_lot_goes_unsold(
+    mock_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    roster = [
+        _player("pref-a", "Aurelia", "ALPHA-INSTRUCTIONS", budget=0),
+        _player("pref-b", "Kestrel", "BETA-INSTRUCTIONS", budget=0),
+    ]
+    session = await _make_session(mock_db, roster=roster)
+    ask = AsyncMock()
+    monkeypatch.setattr(llm_service, "ask_player", ask)
+
+    await GameEngineService()._run_iteration(session)
+
+    ask.assert_not_called()
+    updated = await _reload(mock_db, session)
+    assert updated["lots"][0]["status"] == "unsold"
+    assert [b["outcome"] for b in await _bids(mock_db)] == ["skipped_budget", "skipped_budget"]
+
+
+async def test_failures_of_everyone_asked_void_the_round_while_the_leader_sits_out(
+    mock_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = await _make_session(mock_db)
+    await _lead(mock_db, session, price=10, leader=("pref-a", "Aurelia"))
+    _patch_answers(monkeypatch, (_reply(50), 50.0), (None, 30000.0))
+
+    await GameEngineService()._run_iteration(session)
+
+    updated = await _reload(mock_db, session)
+    assert updated["auction"]["void_rounds"] == 1
+    assert updated["lots"][0]["status"] == "pending"
+    assert [p["budget"] for p in updated["roster"]] == [100, 100]
 
 
 async def test_sale_in_last_round_marks_the_bid_of_that_round(
