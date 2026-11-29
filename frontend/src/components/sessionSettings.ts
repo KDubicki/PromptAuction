@@ -54,11 +54,15 @@ export interface CallEstimate {
   most: number
 }
 
-/** Model calls a session will make: every agent answers once per round, on every lot. */
+/**
+ * Model calls a session will make. The first round of a lot asks every agent;
+ * a lot nobody bids on ends there, so every later round has a leader, who is
+ * not asked. Agents priced out sit out too, which only lowers the real count.
+ */
 export function estimateCalls(players: number, settings: SessionSettings): CallEstimate {
-  const perRound = players * settings.lots_count
+  const perLot = (rounds: number) => players + Math.max(0, players - 1) * (rounds - 1)
   return {
-    typical: perRound * Math.min(TYPICAL_ROUNDS_PER_LOT, settings.max_rounds),
-    most: perRound * settings.max_rounds,
+    typical: settings.lots_count * perLot(Math.min(TYPICAL_ROUNDS_PER_LOT, settings.max_rounds)),
+    most: settings.lots_count * perLot(settings.max_rounds),
   }
 }

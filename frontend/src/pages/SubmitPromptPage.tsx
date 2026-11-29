@@ -29,7 +29,7 @@ const STEPS = [
   },
   {
     title: 'It bids for you',
-    body: 'Each session plays the version accepted when it starts. Your agent answers every round on its own.',
+    body: 'Each session plays the version accepted when it starts. From then on your agent answers on its own whenever it is asked.',
   },
 ]
 

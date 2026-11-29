@@ -85,8 +85,9 @@ describe('SessionRoster', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start session' }))
     const dialog = screen.getByRole('dialog', { name: 'Start Evening?' })
     expect(dialog).toHaveTextContent('2 agents bid on 5 lots, up to 10 rounds each.')
-    expect(dialog).toHaveTextContent('Expect about 30 model calls')
-    expect(dialog).toHaveTextContent('The most it can take is 100.')
+    expect(dialog).toHaveTextContent('after that the leader waits')
+    expect(dialog).toHaveTextContent('Expect about 20 model calls')
+    expect(dialog).toHaveTextContent('The most it can take is 55.')
     expect(start).not.toHaveBeenCalled()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start session' }))

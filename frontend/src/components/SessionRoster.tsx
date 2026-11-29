@@ -92,7 +92,8 @@ function StartConfirm({ session, open, onConfirm, onClose }: { session: GameSess
     <ConfirmDialog open={open} title={`Start ${session.name}?`} confirmLabel="Start session" onConfirm={onConfirm} onClose={onClose}>
       <p>
         {pluralize(players, 'agent')} bid on {pluralize(settings.lots_count, 'lot')}, up to{' '}
-        {pluralize(settings.max_rounds, 'round')} each. Every round asks every agent once.
+        {pluralize(settings.max_rounds, 'round')} each. The first round of a lot asks every agent; after that the leader
+        waits, and so does any agent that can’t top the price.
       </p>
       <p>
         Expect about <strong>{figure(calls.typical)} model calls</strong>: past games took about {TYPICAL_ROUNDS_PER_LOT}{' '}
