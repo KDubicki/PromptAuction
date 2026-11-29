@@ -10,6 +10,8 @@ from app.db.mongo import mongo_manager
 from app.services.auction.decision import Decision, parse_decision
 from app.services.auction.prompt import SYSTEM_PROMPT, build_state, build_user_message
 from app.services.auction.rules import (
+    NO_REPLY,
+    UNREADABLE,
     Answer,
     RoundResult,
     compute_standings,
@@ -134,7 +136,7 @@ class GameEngineService:
             response_ms = (time.monotonic() - started) * 1000
         failure = None
         if decision is None:
-            failure = "unreadable" if text else "no_reply"
+            failure = UNREADABLE if text else NO_REPLY
         return Answer(
             player_ref=entry.get("player_ref", ""),
             name=entry.get("name", ""),

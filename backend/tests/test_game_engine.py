@@ -528,7 +528,25 @@ async def test_empty_or_garbage_reply_is_no_answer(mock_db, monkeypatch: pytest.
         ("no_reply", None),
         ("unreadable", "not json at all"),
     ]
-    assert (await _reload(mock_db, session))["auction"]["void_rounds"] == 1
+    updated = await _reload(mock_db, session)
+    assert updated["auction"]["void_rounds"] == 0
+    assert updated["lots"][0]["status"] == "unsold"
+
+
+async def test_unreadable_replies_never_pause_the_game(mock_db, monkeypatch: pytest.MonkeyPatch) -> None:
+    session = await _make_session(mock_db, lots_count=1, max_rounds=5)
+    await _lead(mock_db, session, price=10, leader=("pref-a", "Aurelia"))
+    ask = AsyncMock(return_value=("I would like to bid fifty points.", 40.0))
+    monkeypatch.setattr(llm_service, "ask_player", ask)
+
+    await GameEngineService()._run_iteration(await _reload(mock_db, session))
+
+    updated = await _reload(mock_db, session)
+    assert ask.await_count == 1
+    assert updated["status"] == "completed"
+    assert "pause_reason" not in updated
+    assert updated["lots"][0]["sold_to"] == "pref-a"
+    assert updated["roster"][0]["budget"] == 90
 
 
 async def test_reply_text_is_kept_with_the_bid(mock_db, monkeypatch: pytest.MonkeyPatch) -> None:

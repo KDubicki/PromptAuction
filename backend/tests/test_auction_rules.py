@@ -2,8 +2,10 @@ import copy
 
 from app.services.auction.decision import Decision
 from app.services.auction.rules import (
+    NO_REPLY,
     SKIPPED_BUDGET,
     SKIPPED_LEADING,
+    UNREADABLE,
     Answer,
     classify,
     compute_standings,
@@ -48,8 +50,21 @@ def session(lots_count=2, current_round=1, highest=0, leader=None, void=0, max_r
 
 
 def ans(ref, bid, ms=100.0):
+    """A reply with this bid, or with None, no reply at all from the model."""
     decision = None if bid is None else Decision(bid=bid, reason="r")
-    return Answer(player_ref=ref, name=ref.upper(), decision=decision, response_ms=ms)
+    failure = NO_REPLY if bid is None else None
+    return Answer(player_ref=ref, name=ref.upper(), decision=decision, response_ms=ms, failure=failure)
+
+
+def unreadable(ref):
+    return Answer(
+        player_ref=ref,
+        name=ref.upper(),
+        decision=None,
+        response_ms=100.0,
+        raw_response="I bid fifty.",
+        failure=UNREADABLE,
+    )
 
 
 def skipped(ref, reason):
@@ -238,6 +253,22 @@ def test_round_is_void_when_everyone_asked_fails_even_if_others_sat_out():
     assert r.void and r.sale is None
     assert r.outcomes == {"a": SKIPPED_LEADING, "b": "no_answer", "c": "no_answer"}
     assert r.auction["void_rounds"] == 1
+
+
+def test_unreadable_reply_from_the_only_player_asked_lets_the_leader_buy():
+    s = session(current_round=2, highest=30, leader="a", void=2)
+    r = resolve_round(s, [skipped("a", SKIPPED_LEADING), unreadable("b"), skipped("c", SKIPPED_BUDGET)])
+    assert not r.void
+    assert r.outcomes == {"a": SKIPPED_LEADING, "b": "no_answer", "c": SKIPPED_BUDGET}
+    assert r.sale == {"buyer_ref": "a", "buyer_name": "A", "price": 30, "round": 2}
+    assert r.auction["void_rounds"] == 0
+
+
+def test_round_counts_when_any_player_asked_got_a_reply_even_an_unreadable_one():
+    r = resolve_round(session(void=1), [ans("a", None), unreadable("b"), ans("c", None)])
+    assert not r.void
+    assert r.unsold and r.auction["lot_number"] == 2
+    assert r.auction["void_rounds"] == 0
 
 
 def test_inputs_are_not_mutated():

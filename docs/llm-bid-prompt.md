@@ -102,7 +102,7 @@ Kto nie dostaje zapytania w danej rundzie:
 | Gracz prowadzi (`auction.leader` to on) | `skipped_leading` | Nie licytuje przeciw sobie. Jeśli nikt go nie przebije, kupuje przedmiot. |
 | `budget` nie większy niż `highest_bid` | `skipped_budget` | Żadna jego oferta nie byłaby ważna, więc nie bierze udziału w rundzie. |
 
-Rundy bez żadnego zapytania rozstrzygają się od razu: prowadzący kupuje przedmiot, a bez prowadzącego przedmiot zostaje niesprzedany. Runda jest unieważniona (`void_rounds`) tylko wtedy, gdy nie odpowiedział nikt z zapytanych.
+Rundy bez żadnego zapytania rozstrzygają się od razu: prowadzący kupuje przedmiot, a bez prowadzącego przedmiot zostaje niesprzedany. Runda jest unieważniona (`void_rounds`) tylko wtedy, gdy model nie odesłał nic nikomu z zapytanych (`failure: no_reply`). Nieczytelna odpowiedź (`unreadable`) przepada jak brak oferty i rundy nie unieważnia, więc jeden źle napisany prompt nie zatrzyma licytacji.
 
 ## Pola JSON (wyjaśnienie dla graczy — model tego opisu nie dostaje)
 

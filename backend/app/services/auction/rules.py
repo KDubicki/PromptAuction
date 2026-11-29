@@ -8,6 +8,9 @@ SKIPPED_LEADING = "skipped_leading"
 SKIPPED_BUDGET = "skipped_budget"
 SKIPPED = frozenset({SKIPPED_LEADING, SKIPPED_BUDGET})
 
+NO_REPLY = "no_reply"
+UNREADABLE = "unreadable"
+
 
 @dataclass(frozen=True)
 class Answer:
@@ -95,9 +98,10 @@ def resolve_round(session: dict[str, Any], answers: list[Answer]) -> RoundResult
         for a in answers
     }
 
-    # A round is void only when everyone who was asked failed to answer.
-    asked = [o for o in outcomes.values() if o not in SKIPPED]
-    if asked and all(o == "no_answer" for o in asked):
+    # A round is void only when the model sent nothing back to anyone who was asked. An unreadable
+    # reply costs only that player, or one badly written prompt could hold a lot up for good.
+    asked = [a for a in answers if a.skipped is None]
+    if asked and all(a.failure == NO_REPLY for a in asked):
         auction["void_rounds"] += 1
         return RoundResult(outcomes, True, None, False, auction, lots, roster, False)
 
