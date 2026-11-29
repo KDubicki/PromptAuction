@@ -8,7 +8,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { Monogram } from './AgentSeats'
 import { QualityMeter } from './Rostrum'
 import { buildAgentView, callsOf, sameCall } from '../../agentView'
-import { SIT_OUT_OUTLINE, TONE_COLOR, describeCall, formatSeconds, sitOutOf } from '../../liveGame'
+import { TONE_COLOR, describeCall, formatSeconds, isSitOut, tagOutline } from '../../liveGame'
 import { fadeUp } from '../../motion'
 import type { GameSession, SessionBid } from '../../types'
 import { displayType, figureType, voiceType } from '../../theme/type'
@@ -93,7 +93,7 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
 
   const summary = call ? describeCall(call) : null
   /** Not asked in this round: nothing was sent, so there is no message or reply to show. */
-  const skipped = call ? sitOutOf(call) !== null : false
+  const skipped = call !== null && isSitOut(call)
   const key = call ? `${call.lot_number}-${call.round}-${call.player_id}` : 'none'
 
   return (
@@ -152,7 +152,7 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
                 {summary.tag && (
                   <Box
                     component="span"
-                    sx={{ typography: 'body2', fontWeight: 600, ml: 1.5, verticalAlign: 'middle', ...(summary.tone === 'idle' ? SIT_OUT_OUTLINE : {}) }}
+                    sx={{ typography: 'body2', fontWeight: 600, ml: 1.5, verticalAlign: 'middle', ...tagOutline(summary.tone) }}
                   >
                     {summary.tag}
                   </Box>

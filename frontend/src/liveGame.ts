@@ -71,7 +71,8 @@ export function voidTries(bids: SessionBid[]): Map<number, number> {
   for (const bid of bids) {
     if (!isVoidTry(bid)) continue
     const agents = perAgent.get(bid.round) ?? new Map<string, number>()
-    agents.set(playerKey(bid), (agents.get(playerKey(bid)) ?? 0) + 1)
+    const key = playerKey(bid)
+    agents.set(key, (agents.get(key) ?? 0) + 1)
     perAgent.set(bid.round, agents)
   }
   return new Map([...perAgent].map(([round, agents]) => [round, Math.max(...agents.values())]))
@@ -118,6 +119,11 @@ export function sitOutOf(bid: Pick<SessionBid, 'outcome'>): SitOut | null {
   return SKIPPED.get(bid.outcome ?? '') ?? null
 }
 
+/** Whether the agent of this call sat its round out instead of being asked. */
+export function isSitOut(bid: Pick<SessionBid, 'outcome'>): boolean {
+  return sitOutOf(bid) !== null
+}
+
 /**
  * Whether the engine skips an agent in the round being played, by its own rule:
  * the leader is never asked to outbid itself, and a budget no higher than the
@@ -144,6 +150,11 @@ export const SIT_OUT_OUTLINE = {
   whiteSpace: 'nowrap',
 } as const
 
+/** The outline a call's tag wears: the sit-out outline for an idle call, none otherwise. */
+export function tagOutline(tone: CallTone): Partial<typeof SIT_OUT_OUTLINE> {
+  return tone === 'idle' ? SIT_OUT_OUTLINE : {}
+}
+
 /** The short reason an agent sits a round out, as a seat or a status line says it. */
 export function sitOutReason(reason: SitOut, budget: number, price: number): string {
   if (reason === 'leading') return 'holds the lead'
@@ -163,7 +174,7 @@ export function sitOutSentence(reason: SitOut, budget: number, price: number): s
  * round of an answer too, for a list that holds several rounds.
  */
 export function whyLabel(name: string, bid: Pick<SessionBid, 'outcome' | 'round'>, inRound = false): string {
-  if (sitOutOf(bid)) return `Why ${name} sat round ${bid.round} out`
+  if (isSitOut(bid)) return `Why ${name} sat round ${bid.round} out`
   return inRound ? `Why ${name} answered this way in round ${bid.round}` : `Why ${name} answered this way`
 }
 

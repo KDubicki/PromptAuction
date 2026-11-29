@@ -4,13 +4,13 @@ import { Box, FormControlLabel, Stack, Switch, Typography } from '@mui/material'
 
 import { Panel } from '../Panel'
 import {
-  SIT_OUT_OUTLINE,
   TONE_COLOR,
   describeCall,
   formatSeconds,
   groupRounds,
+  isSitOut,
   playerKey,
-  sitOutOf,
+  tagOutline,
   voidNote,
   whyLabel,
 } from '../../liveGame'
@@ -73,7 +73,7 @@ function Call({ bid, followed, order, onInspect }: { bid: SessionBid; followed: 
       <Typography sx={{ color: TONE_COLOR[summary.tone], fontWeight: highlighted ? 600 : 400, order: { xs: 3, sm: 0 } }}>
         {summary.text}
         {summary.tag && (
-          <Box component="span" sx={{ typography: 'caption', ml: 1, ...(summary.tone === 'idle' ? SIT_OUT_OUTLINE : {}) }}>
+          <Box component="span" sx={{ typography: 'caption', ml: 1, ...tagOutline(summary.tone) }}>
             {summary.tag}
           </Box>
         )}
@@ -91,8 +91,9 @@ function Call({ bid, followed, order, onInspect }: { bid: SessionBid; followed: 
   )
 }
 
-/** One quiet line standing in for the calls a round folded away. */
+/** One quiet line standing in for the calls a round folded away; nothing when none were. */
 function Folded({ verb, calls }: { verb: string; calls: SessionBid[] }) {
+  if (calls.length === 0) return null
   return (
     <Typography
       component="li"
@@ -104,19 +105,24 @@ function Folded({ verb, calls }: { verb: string; calls: SessionBid[] }) {
   )
 }
 
+function hideLabel(anyPass: boolean, anySitOut: boolean): string {
+  if (!anySitOut) return 'Hide passes'
+  return anyPass ? 'Hide passes and sit-outs' : 'Hide sit-outs'
+}
+
 /**
  * Everything said on this lot, newest round on top, with the agents that were
  * not asked marked as sitting out. Passes and sit-outs can fold away so the
  * bids stand out.
  */
 export function RoomTranscript({ lotNumber, bids, maxRounds, followedKey = null, onInspect, voidTries = NO_TRIES }: Props) {
-  const [hidePasses, setHidePasses] = useState(false)
+  const [hideQuiet, setHideQuiet] = useState(false)
   const rounds = groupRounds(bids, voidTries)
   const isFollowed = (bid: SessionBid) =>
     followedKey !== null && (bid.player_ref === followedKey || bid.player_id === followedKey)
-  const quiet = (bid: SessionBid) => bid.outcome === 'pass' || sitOutOf(bid) !== null
-  const folds = (bid: SessionBid) => hidePasses && quiet(bid) && !isFollowed(bid)
-  const satOut = bids.filter((b) => sitOutOf(b) !== null).length
+  const quiet = (bid: SessionBid) => bid.outcome === 'pass' || isSitOut(bid)
+  const folds = (bid: SessionBid) => hideQuiet && quiet(bid) && !isFollowed(bid)
+  const satOut = bids.filter(isSitOut).length
   const anyPass = bids.some((b) => b.outcome === 'pass')
   const slug = [pluralize(bids.length - satOut, 'call'), satOut > 0 ? `${satOut} sat out` : null].filter(Boolean).join(' · ')
 
@@ -127,8 +133,8 @@ export function RoomTranscript({ lotNumber, bids, maxRounds, followedKey = null,
       action={
         anyPass || satOut > 0 ? (
           <FormControlLabel
-            control={<Switch size="small" color="secondary" checked={hidePasses} onChange={(e) => setHidePasses(e.target.checked)} />}
-            label={satOut > 0 ? (anyPass ? 'Hide passes and sit-outs' : 'Hide sit-outs') : 'Hide passes'}
+            control={<Switch size="small" color="secondary" checked={hideQuiet} onChange={(e) => setHideQuiet(e.target.checked)} />}
+            label={hideLabel(anyPass, satOut > 0)}
             slotProps={{ typography: { variant: 'body2', sx: { color: 'text.secondary' } } }}
             sx={{ mr: 0 }}
           />
@@ -173,12 +179,8 @@ export function RoomTranscript({ lotNumber, bids, maxRounds, followedKey = null,
                       followed={isFollowed(bid)}
                     />
                   ))}
-                {calls.some((c) => folds(c) && c.outcome === 'pass') && (
-                  <Folded verb="passed" calls={calls.filter((c) => folds(c) && c.outcome === 'pass')} />
-                )}
-                {calls.some((c) => folds(c) && sitOutOf(c)) && (
-                  <Folded verb="sat out" calls={calls.filter((c) => folds(c) && sitOutOf(c))} />
-                )}
+                <Folded verb="passed" calls={calls.filter((c) => folds(c) && c.outcome === 'pass')} />
+                <Folded verb="sat out" calls={calls.filter((c) => folds(c) && isSitOut(c))} />
               </Box>
             </Box>
           ))}

@@ -6,7 +6,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { Figure } from '../Figure'
 import { Panel } from '../Panel'
 import { Monogram } from './AgentSeats'
-import { SIT_OUT_OUTLINE, TONE_COLOR, describeCall, formatSeconds, sitOutOf } from '../../liveGame'
+import { TONE_COLOR, describeCall, formatSeconds, isSitOut, tagOutline } from '../../liveGame'
 import { fadeUp } from '../../motion'
 import { pluralize } from '../../plural'
 import { summarizeDiary, type DiaryEntry } from '../../replay'
@@ -21,16 +21,16 @@ interface Props {
   onInspect: (call: SessionBid) => void
 }
 
+function chipLabel(call: SessionBid): string {
+  if (isSitOut(call)) return 'out'
+  if (call.outcome === 'pass') return 'pass'
+  if (call.outcome === 'no_answer' || (call.bid === null && !call.won)) return '–'
+  return String(call.bid)
+}
+
 function CallChip({ call, onInspect }: { call: SessionBid; onInspect: (call: SessionBid) => void }) {
   const summary = describeCall(call)
-  const sitOut = sitOutOf(call) !== null
-  const label = sitOut
-    ? 'out'
-    : call.outcome === 'pass'
-      ? 'pass'
-      : call.outcome === 'no_answer' || (call.bid === null && !call.won)
-        ? '–'
-        : String(call.bid)
+  const sitOut = isSitOut(call)
   const filled = summary.tone === 'won'
   return (
     <Box component="li">
@@ -60,7 +60,7 @@ function CallChip({ call, onInspect }: { call: SessionBid; onInspect: (call: Ses
         lineHeight: 1.6,
       }}
     >
-      {label}
+      {chipLabel(call)}
     </Box>
     </Box>
   )
@@ -217,7 +217,7 @@ function DiaryRow({
                   {summary.tag && (
                     <Box
                       component="span"
-                      sx={{ typography: 'caption', fontWeight: 400, ml: 1, ...(summary.tone === 'idle' ? SIT_OUT_OUTLINE : {}) }}
+                      sx={{ typography: 'caption', fontWeight: 400, ml: 1, ...tagOutline(summary.tone) }}
                     >
                       {summary.tag}
                     </Box>

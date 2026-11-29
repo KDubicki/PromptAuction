@@ -11,6 +11,7 @@ import {
   sitOutReason,
   sitOutSentence,
   sitsOut,
+  tagOutline,
   whyLabel,
   type SeatOrder,
   type SitOut,
@@ -145,7 +146,7 @@ function LastCall({ name, call, waiting, lines, onInspect }: CallProps) {
         {summary.tag && (
           <Box
             component="span"
-            sx={{ fontWeight: 400, ml: 1, typography: 'caption', ...(summary.tone === 'idle' ? SIT_OUT_OUTLINE : {}) }}
+            sx={{ fontWeight: 400, ml: 1, typography: 'caption', ...tagOutline(summary.tone) }}
           >
             {summary.tag}
           </Box>
@@ -201,7 +202,6 @@ function statusLabel(entry: RosterEntry, leading: boolean): string {
 
 /** A dashed tag on a seat the engine will not ask this round, and why. */
 function SitOutTag({ reason, budget, price }: { reason: SitOut; budget: number; price: number }) {
-  const why = sitOutReason(reason, budget, price)
   return (
     <Typography
       variant="overline"
@@ -210,7 +210,7 @@ function SitOutTag({ reason, budget, price }: { reason: SitOut; budget: number; 
       title={sitOutSentence(reason, budget, price)}
       sx={{ ...SIT_OUT_OUTLINE, color: 'text.secondary', lineHeight: 1.8 }}
     >
-      {reason === 'leading' ? 'Sits out' : `Sits out · ${why}`}
+      {reason === 'leading' ? 'Sits out' : `Sits out · ${sitOutReason(reason, budget, price)}`}
     </Typography>
   )
 }

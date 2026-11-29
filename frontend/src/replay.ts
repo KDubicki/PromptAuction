@@ -1,4 +1,4 @@
-import { playerKey, sitOutOf } from './liveGame'
+import { isSitOut, playerKey } from './liveGame'
 import type { GameSession, Lot, RosterEntry, SessionBid } from './types'
 
 export function bidsOfLot(bids: SessionBid[], lotNumber: number): SessionBid[] {
@@ -57,7 +57,7 @@ export function lastRoundTally(lotBids: SessionBid[]): RoundTally | null {
     if (call.round !== round) continue
     if (call.outcome === 'pass') tally.passes++
     else if (call.won || BID_OUTCOMES.has(call.outcome ?? '')) tally.bids++
-    else if (sitOutOf(call)) tally.satOut++
+    else if (isSitOut(call)) tally.satOut++
     else tally.silent++
   }
   return tally
@@ -153,7 +153,7 @@ export function summarizeDiary(entries: DiaryEntry[]): DiarySummary {
     passes: calls.filter((c) => c.outcome === 'pass').length,
     rejected: calls.filter((c) => c.outcome === 'not_higher' || c.outcome === 'over_budget').length,
     silent: calls.filter((c) => c.outcome === 'no_answer').length,
-    satOut: calls.filter((c) => sitOutOf(c) !== null).length,
+    satOut: calls.filter(isSitOut).length,
     avgSeconds: timed.length ? timed.reduce((s, c) => s + (c.response_ms ?? 0), 0) / timed.length / 1000 : null,
   }
 }
