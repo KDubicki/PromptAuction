@@ -146,6 +146,19 @@ describe('GamePage', () => {
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
   })
 
+  it('takes a round asked again after no reply by its answers, and notes the try in the transcript', () => {
+    setup([liveSession()], [
+      ...liveBids,
+      bid({ lot_number: 2, round: 2, player_id: 'Kestrel', player_ref: 'p2', bid: null, reason: null, outcome: 'no_answer', response_ms: 30000, failure: 'no_reply', void: true }),
+      bid({ lot_number: 2, round: 2, player_id: 'Kestrel', player_ref: 'p2', bid: 0, reason: 'Too rich.', outcome: 'pass', response_ms: 500 }),
+    ])
+    renderWithProviders(<GamePage />)
+    expect(screen.getByRole('listitem', { name: /^Kestrel/ })).toHaveTextContent('Passes')
+    expect(screen.queryByText('No answer')).not.toBeInTheDocument()
+    expect(screen.getByTestId('void-note')).toHaveTextContent('Asked again after a try with no reply.')
+    expect(screen.getByText('2 calls')).toBeInTheDocument()
+  })
+
   it('looks back at a closed lot during a live game, then returns to live', async () => {
     setup([liveSession()], liveBids)
     renderWithProviders(<GamePage />)

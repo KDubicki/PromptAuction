@@ -3,7 +3,16 @@ import type React from 'react'
 import { Box, FormControlLabel, Stack, Switch, Typography } from '@mui/material'
 
 import { Panel } from '../Panel'
-import { SIT_OUT_OUTLINE, TONE_COLOR, describeCall, formatSeconds, groupRounds, playerKey, sitOutOf } from '../../liveGame'
+import {
+  SIT_OUT_OUTLINE,
+  TONE_COLOR,
+  describeCall,
+  formatSeconds,
+  groupRounds,
+  playerKey,
+  sitOutOf,
+  voidNote,
+} from '../../liveGame'
 import { fadeUp } from '../../motion'
 import { pluralize } from '../../plural'
 import type { SessionBid } from '../../types'
@@ -16,7 +25,11 @@ interface Props {
   /** Agent whose calls stand out; matched by player ref or name. */
   followedKey?: string | null
   onInspect?: (bid: SessionBid) => void
+  /** For each round, how many tries got no reply from anyone asked. */
+  voidTries?: ReadonlyMap<number, number>
 }
+
+const NO_TRIES: ReadonlyMap<number, number> = new Map()
 
 function Call({ bid, followed, order, onInspect }: { bid: SessionBid; followed: boolean; order: number; onInspect?: (bid: SessionBid) => void }) {
   const summary = describeCall(bid)
@@ -95,9 +108,9 @@ function Folded({ verb, calls }: { verb: string; calls: SessionBid[] }) {
  * not asked marked as sitting out. Passes and sit-outs can fold away so the
  * bids stand out.
  */
-export function RoomTranscript({ lotNumber, bids, maxRounds, followedKey = null, onInspect }: Props) {
+export function RoomTranscript({ lotNumber, bids, maxRounds, followedKey = null, onInspect, voidTries = NO_TRIES }: Props) {
   const [hidePasses, setHidePasses] = useState(false)
-  const rounds = groupRounds(bids)
+  const rounds = groupRounds(bids, voidTries)
   const isFollowed = (bid: SessionBid) =>
     followedKey !== null && (bid.player_ref === followedKey || bid.player_id === followedKey)
   const quiet = (bid: SessionBid) => bid.outcome === 'pass' || sitOutOf(bid) !== null
@@ -128,7 +141,7 @@ export function RoomTranscript({ lotNumber, bids, maxRounds, followedKey = null,
         </Typography>
       ) : (
         <Stack component="ol" reversed sx={{ listStyle: 'none', m: 0, p: 0 }}>
-          {rounds.map(({ round, calls }) => (
+          {rounds.map(({ round, calls, voidTries: tries }) => (
             <Box component="li" key={round} sx={{ borderBottom: 1, borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
               <Typography
                 variant="overline"
@@ -138,6 +151,15 @@ export function RoomTranscript({ lotNumber, bids, maxRounds, followedKey = null,
               >
                 {round === maxRounds ? `Round ${round}, final` : `Round ${round}`}
               </Typography>
+              {tries > 0 && (
+                <Typography
+                  variant="body2"
+                  data-testid="void-note"
+                  sx={{ px: { xs: 2, sm: 2.5 }, pt: 0.5, pb: calls.length > 0 ? 0 : 1.5, color: 'text.secondary' }}
+                >
+                  {voidNote(tries, calls.length > 0)}
+                </Typography>
+              )}
               <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, pb: 0.5 }}>
                 {calls
                   .filter((bid) => !folds(bid))

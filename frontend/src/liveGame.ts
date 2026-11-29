@@ -28,11 +28,16 @@ export function currentLot(session: GameSession): Lot | null {
 export interface RoundCalls {
   round: number
   calls: SessionBid[]
+  /** Tries of the round that got no reply from anyone asked, so it was asked again. */
+  voidTries: number
 }
 
-/** Newest round first; within a round, calls in the order the answers arrived. */
-export function groupRounds(bids: SessionBid[]): RoundCalls[] {
-  const byRound = new Map<number, SessionBid[]>()
+/**
+ * Newest round first; within a round, calls in the order the answers arrived.
+ * A round known only from tries with no reply still gets its place.
+ */
+export function groupRounds(bids: SessionBid[], tries: ReadonlyMap<number, number> = new Map()): RoundCalls[] {
+  const byRound = new Map<number, SessionBid[]>([...tries.keys()].map((round) => [round, []]))
   for (const bid of bids) {
     const calls = byRound.get(bid.round) ?? []
     calls.push(bid)
@@ -43,11 +48,39 @@ export function groupRounds(bids: SessionBid[]): RoundCalls[] {
     .map(([round, calls]) => ({
       round,
       calls: [...calls].sort((a, b) => (a.response_ms ?? Infinity) - (b.response_ms ?? Infinity)),
+      voidTries: tries.get(round) ?? 0,
     }))
 }
 
 export function playerKey(bid: Pick<SessionBid, 'player_ref' | 'player_id'>): string {
   return bid.player_ref ?? bid.player_id
+}
+
+/**
+ * A call from a try that got no reply from anyone asked. Such a try settles
+ * nothing and the round is asked again, so it is not the agent's call for the
+ * round.
+ */
+export function isVoidTry(bid: Pick<SessionBid, 'void'>): boolean {
+  return bid.void === true
+}
+
+/** For each round, how many tries got no reply from anyone asked. */
+export function voidTries(bids: SessionBid[]): Map<number, number> {
+  const perAgent = new Map<number, Map<string, number>>()
+  for (const bid of bids) {
+    if (!isVoidTry(bid)) continue
+    const agents = perAgent.get(bid.round) ?? new Map<string, number>()
+    agents.set(playerKey(bid), (agents.get(playerKey(bid)) ?? 0) + 1)
+    perAgent.set(bid.round, agents)
+  }
+  return new Map([...perAgent].map(([round, agents]) => [round, Math.max(...agents.values())]))
+}
+
+/** The transcript's note on a round that got no reply: asked again since, or still waiting. */
+export function voidNote(tries: number, playedAgain: boolean): string {
+  if (playedAgain) return `Asked again after ${tries === 1 ? 'a try' : `${tries} tries`} with no reply.`
+  return `No reply from anyone asked yet, after ${tries === 1 ? 'one try' : `${tries} tries`}.`
 }
 
 /** Each agent's most recent call on the lot. */

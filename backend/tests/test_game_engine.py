@@ -440,6 +440,26 @@ async def test_three_void_rounds_pause_session(mock_db, monkeypatch: pytest.Monk
     bids = await _bids(mock_db)
     assert len(bids) == 6
     assert all(b["outcome"] == "no_answer" and b["bid"] is None and b["won"] is False for b in bids)
+    assert all(b["void"] is True for b in bids)
+
+
+async def test_tries_of_a_void_round_are_kept_apart_from_the_round_played_again(
+    mock_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = await _make_session(mock_db)
+    engine = GameEngineService()
+    monkeypatch.setattr(llm_service, "ask_player", AsyncMock(return_value=(None, 30000.0)))
+    await engine._run_iteration(await _reload(mock_db, session))
+    _patch_answers(monkeypatch, (_reply(10), 50.0), (_reply(0), 40.0))
+    await engine._run_iteration(await _reload(mock_db, session))
+
+    bids = await _bids(mock_db)
+    assert sorted((b["player_ref"], b["void"], b["outcome"]) for b in bids if b["round"] == 1) == [
+        ("pref-a", False, "leading"),
+        ("pref-a", True, "no_answer"),
+        ("pref-b", False, "pass"),
+        ("pref-b", True, "no_answer"),
+    ]
 
 
 async def test_answer_resets_void_counter(mock_db, monkeypatch: pytest.MonkeyPatch) -> None:

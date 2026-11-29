@@ -5,6 +5,7 @@ import {
   describeCall,
   formatSeconds,
   groupRounds,
+  isVoidTry,
   latestCalls,
   pickSession,
   watchableSessions,
@@ -13,6 +14,8 @@ import {
   sitOutReason,
   sitsOut,
   summarizeLots,
+  voidNote,
+  voidTries,
 } from './liveGame'
 import { bid, liveSession, lot } from './test/liveFixtures'
 
@@ -67,11 +70,50 @@ describe('groupRounds / latestCalls', () => {
     expect(rounds[1].calls.map((c) => c.player_id)).toEqual(['Kestrel', 'Aurelia'])
   })
 
+  it('gives a round known only from tries with no reply its place, and counts the tries', () => {
+    const rounds = groupRounds(bids, new Map([[3, 2], [2, 1]]))
+    expect(rounds.map((r) => [r.round, r.calls.length, r.voidTries])).toEqual([
+      [3, 0, 2],
+      [2, 2, 1],
+      [1, 2, 0],
+    ])
+  })
+
   it("keeps each agent's latest call, keyed by player ref or name", () => {
     const latest = latestCalls([...bids, bid({ round: 1, player_ref: null, player_id: 'Ghost' })])
     expect(latest.get('p1')?.round).toBe(2)
     expect(latest.get('p2')?.outcome).toBe('no_answer')
     expect(latest.get('Ghost')?.round).toBe(1)
+  })
+})
+
+describe('void tries', () => {
+  it('tells a try with no reply from a call that counted', () => {
+    expect(isVoidTry(bid({ void: true }))).toBe(true)
+    expect(isVoidTry(bid({ void: false }))).toBe(false)
+    expect(isVoidTry(bid())).toBe(false)
+  })
+
+  it('counts the tries of each round, one call per agent per try', () => {
+    const tries = voidTries([
+      bid({ round: 2, player_ref: 'p1', void: true }),
+      bid({ round: 2, player_ref: 'p2', void: true }),
+      bid({ round: 2, player_ref: 'p2', void: true }),
+      bid({ round: 2, player_ref: 'p2', outcome: 'pass' }),
+      bid({ round: 3, player_ref: null, player_id: 'Ghost', void: true }),
+    ])
+    expect([...tries]).toEqual([
+      [2, 2],
+      [3, 1],
+    ])
+    expect(voidTries([bid()]).size).toBe(0)
+  })
+
+  it('says whether the round was asked again', () => {
+    expect(voidNote(1, true)).toBe('Asked again after a try with no reply.')
+    expect(voidNote(2, true)).toBe('Asked again after 2 tries with no reply.')
+    expect(voidNote(1, false)).toBe('No reply from anyone asked yet, after one try.')
+    expect(voidNote(3, false)).toBe('No reply from anyone asked yet, after 3 tries.')
   })
 })
 

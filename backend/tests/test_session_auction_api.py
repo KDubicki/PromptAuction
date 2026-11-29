@@ -171,6 +171,7 @@ async def test_bids_endpoint_filters_and_sorts_new_shape_only(
     assert resp.json()[0]["player_id"] == "A"
     assert resp.json()[0]["raw_response"] == '{"bid": 10}'
     assert resp.json()[0]["failure"] is None
+    assert resp.json()[0]["void"] is False
 
     resp = await client.get(f"/api/game-sessions/{sid}/bids", params={"lot_number": 2})
     assert [b["lot_number"] for b in resp.json()] == [2]

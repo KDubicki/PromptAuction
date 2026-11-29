@@ -171,6 +171,7 @@ class GameEngineService:
                 "failure": answer.failure,
                 "outcome": result.outcomes[answer.player_ref],
                 "won": bought_this_round and answer.player_ref == buyer_ref,
+                "void": result.void,
                 "created_at": now,
             }
             for answer in answers

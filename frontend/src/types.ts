@@ -119,6 +119,8 @@ export interface SessionBid {
    */
   outcome: string | null
   won: boolean
+  /** From a try of the round that got no reply from anyone asked; the round was asked again. */
+  void?: boolean
   created_at: string | null
 }
 

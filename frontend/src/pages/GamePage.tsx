@@ -15,7 +15,7 @@ import { Rostrum } from '../components/live/Rostrum'
 import { WinnerStage } from '../components/live/WinnerStage'
 import { PageHeader } from '../components/PageHeader'
 import { SessionStandings } from '../components/SessionStandings'
-import { latestCalls, pickSession, watchableSessions } from '../liveGame'
+import { isVoidTry, latestCalls, pickSession, voidTries, watchableSessions } from '../liveGame'
 import { agentDiary, bidsOfLot, callsUpTo, rosterBefore, roundStates } from '../replay'
 import type { GameSession, GameStatus, SessionBid } from '../types'
 import { usePageTitle } from '../usePageTitle'
@@ -107,13 +107,16 @@ function RoomUnreachable({ message, retrying, onRetry }: { message: string; retr
 
 interface ArenaProps {
   session: GameSession
+  /** Every call of the game, tries that got no reply included. */
   bids: SessionBid[]
   lotParam: string | null
   agentParam: string | null
   setParam: (key: 'lot' | 'agent', value: string | null) => void
 }
 
-function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
+function Arena({ session, bids: allBids, lotParam, agentParam, setParam }: ArenaProps) {
+  // Tries that got no reply settle nothing; only the transcript notes them.
+  const bids = allBids.filter((b) => !isVoidTry(b))
   const stageRef = useRef<HTMLDivElement | null>(null)
   const liveNumber = session.status !== 'completed' ? (session.auction?.lot_number ?? null) : null
   const reachable = (n: number) =>
@@ -125,6 +128,7 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
   const isLiveView = liveNumber !== null && viewNumber === liveNumber
 
   const lotBids = bidsOfLot(bids, viewNumber)
+  const lotTries = voidTries(bidsOfLot(allBids, viewNumber))
   const states = roundStates(lotBids)
   const key = `${session.id}:${viewNumber}`
   const [scrub, setScrub] = useState<{ key: string; round: number } | null>(null)
@@ -215,6 +219,7 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
     ? { roster: session.roster, calls: latestCalls(lotBids), leaderRef: session.auction?.leader_ref ?? null }
     : { roster: rosterBefore(session, viewNumber), calls: callsUpTo(lotBids, round), leaderRef: replayLeader }
   const transcriptBids = isLiveView ? lotBids : lotBids.filter((b) => b.round <= round)
+  const transcriptTries = isLiveView ? lotTries : new Map([...lotTries].filter(([r]) => r <= round))
 
   return (
     <>
@@ -282,6 +287,7 @@ function Arena({ session, bids, lotParam, agentParam, setParam }: ArenaProps) {
           <RoomTranscript
             lotNumber={viewNumber}
             bids={transcriptBids}
+            voidTries={transcriptTries}
             maxRounds={session.settings.max_rounds}
             followedKey={followed?.player_ref ?? null}
             onInspect={inspect}

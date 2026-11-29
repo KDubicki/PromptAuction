@@ -184,6 +184,29 @@ describe('RoomTranscript', () => {
     expect(screen.getByText('2.5 s')).toBeInTheDocument()
   })
 
+  it('notes the tries of a round that got no reply, asked again or still waiting', () => {
+    render(
+      <RoomTranscript
+        lotNumber={2}
+        maxRounds={5}
+        bids={[bid({ round: 1, outcome: 'leading' })]}
+        voidTries={
+          new Map([
+            [1, 1],
+            [2, 3],
+          ])
+        }
+      />,
+    )
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(headings).toEqual(['Round 2', 'Round 1'])
+    expect(screen.getAllByTestId('void-note').map((n) => n.textContent)).toEqual([
+      'No reply from anyone asked yet, after 3 tries.',
+      'Asked again after a try with no reply.',
+    ])
+    expect(screen.getByText('1 call')).toBeInTheDocument()
+  })
+
   it('highlights the followed agent, by ref or by name', () => {
     render(
       <RoomTranscript

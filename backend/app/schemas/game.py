@@ -100,6 +100,8 @@ class BidOut(BaseModel):
     failure: str | None = None
     outcome: str | None = None
     won: bool = False
+    # A try of a round that got no reply from anyone asked; the round was played again.
+    void: bool = False
     created_at: datetime | None = None
 
 
