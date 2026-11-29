@@ -131,13 +131,13 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
                 {view.entry.version ? `, prompt v${view.entry.version}` : ''}
               </Typography>
             </Stack>
-            <IconButton aria-label="Earlier answer" onClick={() => previous && onNavigate(previous)} disabled={!previous}>
+            <IconButton aria-label="Earlier call" onClick={() => previous && onNavigate(previous)} disabled={!previous}>
               <ChevronLeftIcon />
             </IconButton>
             <Typography variant="caption" data-figure sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
               {index + 1} of {history.length}
             </Typography>
-            <IconButton aria-label="Later answer" onClick={() => next && onNavigate(next)} disabled={!next}>
+            <IconButton aria-label="Later call" onClick={() => next && onNavigate(next)} disabled={!next}>
               <ChevronRightIcon />
             </IconButton>
             <IconButton aria-label="Close" onClick={onClose} edge="end">

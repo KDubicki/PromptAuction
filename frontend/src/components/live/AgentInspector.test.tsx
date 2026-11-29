@@ -54,15 +54,15 @@ describe('AgentInspector', () => {
     expect(message).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('steps through the agent’s answers with buttons and arrow keys', async () => {
+  it('steps through the agent’s calls with buttons and arrow keys', async () => {
     const onNavigate = vi.fn()
     const { rerender } = renderAt(calls[2], onNavigate)
     expect(screen.getByText('Ignored. The reply had no readable JSON with a bid.')).toBeInTheDocument()
     expect(screen.getByText('It was leading')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Earlier answer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Earlier call' }))
     expect(onNavigate).toHaveBeenLastCalledWith(calls[0])
-    await userEvent.click(screen.getByRole('button', { name: 'Later answer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Later call' }))
     expect(onNavigate).toHaveBeenLastCalledWith(calls[3])
     await userEvent.keyboard('{ArrowLeft}')
     expect(onNavigate).toHaveBeenLastCalledWith(calls[0])
@@ -70,7 +70,7 @@ describe('AgentInspector', () => {
     expect(onNavigate).toHaveBeenLastCalledWith(calls[3])
 
     rerender(<AgentInspector session={session} bids={calls} call={calls[0]} onClose={vi.fn()} onNavigate={onNavigate} />)
-    expect(screen.getByRole('button', { name: 'Earlier answer' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Earlier call' })).toBeDisabled()
     onNavigate.mockClear()
     await userEvent.keyboard('{ArrowLeft}')
     expect(onNavigate).not.toHaveBeenCalled()
@@ -81,11 +81,11 @@ describe('AgentInspector', () => {
     const { rerender } = renderAt(calls[3], vi.fn(), onClose)
     expect(screen.getByText('The model returned an error, so there was no reply.')).toBeInTheDocument()
     expect(screen.getByText('There was no reply text to show.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Later answer' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Later call' })).toBeEnabled()
 
     rerender(<AgentInspector session={session} bids={calls} call={calls[4]} onClose={onClose} onNavigate={vi.fn()} />)
     expect(screen.getByText('Raw replies are recorded for rounds played from now on.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Later answer' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Later call' })).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(onClose).toHaveBeenCalled()
@@ -125,6 +125,18 @@ describe('AgentInspector', () => {
     expect(within(drawer).getByText('No request went to the model this round, so there is no message or reply to show.')).toBeInTheDocument()
     expect(within(drawer).queryByRole('button', { name: 'Exact message it received' })).not.toBeInTheDocument()
     expect(within(drawer).queryByText(/^Answered in/)).not.toBeInTheDocument()
+  })
+
+  it('steps from a sit-out with buttons named for calls, not answers', async () => {
+    const onNavigate = vi.fn()
+    const satOut = bid({ lot_number: 2, round: 3, bid: null, reason: null, response_ms: null, outcome: 'skipped_leading' })
+    render(<AgentInspector session={session} bids={[...calls, satOut]} call={satOut} onClose={vi.fn()} onNavigate={onNavigate} />)
+    const drawer = screen.getByRole('dialog')
+    expect(within(drawer).getByText('5 of 5')).toBeInTheDocument()
+    expect(within(drawer).getByRole('button', { name: 'Later call' })).toBeDisabled()
+    expect(within(drawer).queryByRole('button', { name: /answer/i })).not.toBeInTheDocument()
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Earlier call' }))
+    expect(onNavigate).toHaveBeenLastCalledWith(calls[4])
   })
 
   it('renders nothing inside when the call belongs to nobody in the roster', () => {

@@ -87,7 +87,8 @@ describe('SessionRoster', () => {
     expect(dialog).toHaveTextContent('2 agents bid on 5 lots, up to 10 rounds each.')
     expect(dialog).toHaveTextContent('after that the leader waits')
     expect(dialog).toHaveTextContent('Expect about 20 model calls')
-    expect(dialog).toHaveTextContent('The most it can take is 55.')
+    expect(dialog).toHaveTextContent('The first round of a lot asks every agent with points left')
+    expect(dialog).toHaveTextContent('At most 55, not counting rounds asked again after no reply.')
     expect(start).not.toHaveBeenCalled()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start session' }))

@@ -17,6 +17,7 @@ import {
   summarizeLots,
   voidNote,
   voidTries,
+  whyLabel,
 } from './liveGame'
 import { bid, liveSession, lot } from './test/liveFixtures'
 
@@ -169,6 +170,13 @@ describe('sit-outs', () => {
     expect(sitOutSentence('leading', 500, 120)).toBe('Not asked this round: it holds the lead.')
     expect(sitOutSentence('budget', 80, 120)).toBe('Not asked this round: its budget of 80 can’t top 120.')
     expect(sitOutSentence('budget', 0, 0)).toBe('Not asked this round: it has no points left.')
+  })
+
+  it('names a control after the answer it explains, or the round sat out', () => {
+    expect(whyLabel('Aurelia', bid({ round: 2, outcome: 'pass' }))).toBe('Why Aurelia answered this way')
+    expect(whyLabel('Aurelia', bid({ round: 2, outcome: 'leading' }), true)).toBe('Why Aurelia answered this way in round 2')
+    expect(whyLabel('Aurelia', bid({ round: 2, outcome: 'skipped_leading' }))).toBe('Why Aurelia sat round 2 out')
+    expect(whyLabel('Aurelia', bid({ round: 3, outcome: 'skipped_budget' }), true)).toBe('Why Aurelia sat round 3 out')
   })
 })
 

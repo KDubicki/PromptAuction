@@ -55,9 +55,11 @@ export interface CallEstimate {
 }
 
 /**
- * Model calls a session will make. The first round of a lot asks every agent;
- * a lot nobody bids on ends there, so every later round has a leader, who is
- * not asked. Agents priced out sit out too, which only lowers the real count.
+ * Model calls a session will make. The first round of a lot asks every agent
+ * with points left; a lot nobody bids on ends there, so every later round has a
+ * leader, who is not asked. Agents with no points left or priced out sit out
+ * too, which only lowers the real count. A round in which nobody asked got a
+ * reply is asked again; those tries are not counted.
  */
 export function estimateCalls(players: number, settings: SessionSettings): CallEstimate {
   const perLot = (rounds: number) => players + Math.max(0, players - 1) * (rounds - 1)

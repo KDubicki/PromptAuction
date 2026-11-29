@@ -244,7 +244,7 @@ describe('GamePage', () => {
     expect(screen.queryByRole('heading', { name: 'Kestrel, lot by lot' })).not.toBeInTheDocument()
   })
 
-  it("opens the agent's view of a call and steps through its answers", async () => {
+  it("opens the agent's view of a call and steps through its calls", async () => {
     setup([finished], finishedBids)
     renderWithProviders(<GamePage />, { route: '/?lot=1' })
 
@@ -253,7 +253,7 @@ describe('GamePage', () => {
     expect(within(drawer).getByText('Lot 1, round 2, prompt v2')).toBeInTheDocument()
     expect(within(drawer).getByText('Passed while already leading at 10.')).toBeInTheDocument()
 
-    await userEvent.click(within(drawer).getByRole('button', { name: 'Later answer' }))
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Later call' }))
     expect(within(drawer).getByText('Lot 2, round 1, prompt v2')).toBeInTheDocument()
     expect(screen.getByText('Replay, lot 2 of 3')).toBeInTheDocument()
 

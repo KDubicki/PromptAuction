@@ -12,6 +12,7 @@ import {
   playerKey,
   sitOutOf,
   voidNote,
+  whyLabel,
 } from '../../liveGame'
 import { fadeUp } from '../../motion'
 import { pluralize } from '../../plural'
@@ -40,7 +41,7 @@ function Call({ bid, followed, order, onInspect }: { bid: SessionBid; followed: 
       data-followed={followed || undefined}
       role={onInspect ? 'button' : undefined}
       tabIndex={onInspect ? 0 : undefined}
-      aria-label={onInspect ? `Why ${bid.player_id} answered this way in round ${bid.round}` : undefined}
+      aria-label={onInspect ? whyLabel(bid.player_id, bid, true) : undefined}
       onClick={onInspect ? () => onInspect(bid) : undefined}
       onKeyDown={
         onInspect

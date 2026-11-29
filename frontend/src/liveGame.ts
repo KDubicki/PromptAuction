@@ -154,6 +154,16 @@ export function sitOutSentence(reason: SitOut, budget: number, price: number): s
   return `Not asked this round: its budget of ${budget} can’t top ${price}.`
 }
 
+/**
+ * The spoken name of a control that opens a call. A sit-out sent nothing to the
+ * model, so it names the round sat out instead of an answer. `inRound` names the
+ * round of an answer too, for a list that holds several rounds.
+ */
+export function whyLabel(name: string, bid: Pick<SessionBid, 'outcome' | 'round'>, inRound = false): string {
+  if (sitOutOf(bid)) return `Why ${name} sat round ${bid.round} out`
+  return inRound ? `Why ${name} answered this way in round ${bid.round}` : `Why ${name} answered this way`
+}
+
 export interface CallSummary {
   text: string
   tag: string | null

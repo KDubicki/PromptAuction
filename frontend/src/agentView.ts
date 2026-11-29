@@ -121,7 +121,7 @@ export function buildAgentView(session: GameSession, bids: SessionBid[], call: S
   }
 }
 
-/** All calls of one agent in play order, for stepping through its answers. */
+/** All calls of one agent in play order, sit-outs included, for stepping through them. */
 export function callsOf(bids: SessionBid[], call: SessionBid): SessionBid[] {
   const key = playerKey(call)
   return bids

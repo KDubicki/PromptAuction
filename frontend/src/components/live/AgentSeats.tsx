@@ -11,6 +11,7 @@ import {
   sitOutReason,
   sitOutSentence,
   sitsOut,
+  whyLabel,
   type SeatOrder,
   type SitOut,
 } from '../../liveGame'
@@ -168,7 +169,7 @@ function LastCall({ name, call, waiting, lines, onInspect }: CallProps) {
       )}
       {onInspect && (
         <Box>
-          <Button size="small" onClick={() => onInspect(call)} aria-label={`Why ${name} answered this way`} sx={{ px: 0, minHeight: 28 }}>
+          <Button size="small" onClick={() => onInspect(call)} aria-label={whyLabel(name, call)} sx={{ px: 0, minHeight: 28 }}>
             Why?
           </Button>
         </Box>

@@ -97,6 +97,17 @@ describe('AgentSeats', () => {
     expect(aurelia).toHaveTextContent('Sits out')
   })
 
+  it('names the Why? button of a sit-out after the round sat out, not an answer', async () => {
+    const session = liveSession()
+    const onInspect = vi.fn()
+    const calls = latestCalls([bid({ round: 3, outcome: 'skipped_leading', bid: null, reason: null, response_ms: null })])
+    render(<AgentSeats roster={session.roster} startBudget={1000} calls={calls} leaderRef="p1" onInspect={onInspect} />)
+    const aurelia = screen.getByRole('listitem', { name: 'Aurelia, leading' })
+    expect(within(aurelia).queryByRole('button', { name: /answered/ })).not.toBeInTheDocument()
+    await userEvent.click(within(aurelia).getByRole('button', { name: 'Why Aurelia sat round 3 out' }))
+    expect(onInspect).toHaveBeenCalledWith(expect.objectContaining({ player_ref: 'p1', outcome: 'skipped_leading' }))
+  })
+
   it('keeps that call true once the agent has been outbid since', () => {
     const session = liveSession()
     const calls = latestCalls([
@@ -317,6 +328,16 @@ describe('RoomTranscript', () => {
     await userEvent.keyboard(' ')
     await userEvent.keyboard('a')
     expect(onInspect).toHaveBeenCalledTimes(3)
+  })
+
+  it('names a sit-out row after the round sat out, not an answer', async () => {
+    const onInspect = vi.fn()
+    const satOut = bid({ round: 2, player_id: 'Morrow', player_ref: 'p3', outcome: 'skipped_budget', bid: null, reason: null, response_ms: null })
+    render(<RoomTranscript lotNumber={2} maxRounds={5} bids={[bid({ round: 2, player_id: 'Kestrel', player_ref: 'p2' }), satOut]} onInspect={onInspect} />)
+    expect(screen.getByRole('button', { name: 'Why Kestrel answered this way in round 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Morrow answered/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Why Morrow sat round 2 out' }))
+    expect(onInspect).toHaveBeenCalledWith(satOut)
   })
 
   it('explains an empty lot', () => {
