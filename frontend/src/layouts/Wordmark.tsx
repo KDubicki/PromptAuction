@@ -7,6 +7,8 @@ interface Props {
   /** Rem size of the lockup: large in the sidebar, compact in the phone bar. */
   size?: number
   onClick?: () => void
+  /** Where it leads; `null` makes it plain text, for pages with nowhere to go. */
+  to?: string | null
 }
 
 /**
@@ -14,12 +16,11 @@ interface Props {
  * condensed, "Auction" hairline, the same two extremes the whole interface
  * is built on.
  */
-export function Wordmark({ size = 1.75, onClick }: Props) {
+export function Wordmark({ size = 1.75, onClick, to = '/' }: Props) {
+  const link = to === null ? {} : { component: Link, to, onClick }
   return (
     <Box
-      component={Link}
-      to="/"
-      onClick={onClick}
+      {...link}
       sx={{
         display: 'inline-flex',
         alignItems: 'baseline',

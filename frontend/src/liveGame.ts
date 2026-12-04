@@ -256,3 +256,21 @@ export function summarizeLots(lots: Lot[]): LotRun {
     average: sold.length > 0 ? Math.round(spent / sold.length) : null,
   }
 }
+
+export const STATUS_LABEL: Record<GameStatus, string> = {
+  running: 'Live',
+  paused: 'Paused',
+  completed: 'Finished',
+  pending: 'Not started',
+}
+
+/** What the browser tab says: the lot on the block while live, else which game is on screen. */
+export function tabTitle(session: GameSession | null): string {
+  if (!session) return 'Live game'
+  if (session.status === 'running' && session.auction) {
+    const lot = session.lots.find((l) => l.number === session.auction?.lot_number)
+    return `Live: lot ${session.auction.lot_number}${lot ? `, ${lot.item}` : ''}`
+  }
+  if (session.status === 'completed') return `Replay: ${session.name}`
+  return `${STATUS_LABEL[session.status]}: ${session.name}`
+}

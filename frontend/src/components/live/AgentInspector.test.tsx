@@ -20,7 +20,7 @@ const calls: SessionBid[] = [
 ]
 
 function renderAt(call: SessionBid | null, onNavigate = vi.fn(), onClose = vi.fn()) {
-  return render(<AgentInspector session={session} bids={calls} call={call} onClose={onClose} onNavigate={onNavigate} />)
+  return render(<AgentInspector showPrompt session={session} bids={calls} call={call} onClose={onClose} onNavigate={onNavigate} />)
 }
 
 describe('AgentInspector', () => {
@@ -54,6 +54,24 @@ describe('AgentInspector', () => {
     expect(message).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('leaves out its instructions and the message carrying them when prompts are hidden', async () => {
+    render(<AgentInspector showPrompt={false} session={session} bids={calls} call={calls[0]} onClose={vi.fn()} onNavigate={vi.fn()} />)
+    const drawer = screen.getByRole('dialog')
+    expect(within(drawer).getByText('Opening.')).toBeInTheDocument()
+    expect(within(drawer).getByRole('heading', { name: 'Rivals' })).toBeInTheDocument()
+    expect(within(drawer).queryByText('Its instructions')).not.toBeInTheDocument()
+    expect(within(drawer).queryByText('Only Golem Core matters.')).not.toBeInTheDocument()
+    expect(within(drawer).queryByText('No prompt text recorded for this session.')).not.toBeInTheDocument()
+    expect(within(drawer).queryByRole('button', { name: 'Exact message it received' })).not.toBeInTheDocument()
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Its raw reply' }))
+    expect(within(drawer).getByText('{"bid": 10, "reason": "Opening."}')).toBeInTheDocument()
+  })
+
+  it('shows its instructions when prompts are shown', () => {
+    renderAt(calls[0])
+    expect(screen.getByRole('heading', { name: 'Its instructions' })).toBeInTheDocument()
+  })
+
   it('steps through the agent’s calls with buttons and arrow keys', async () => {
     const onNavigate = vi.fn()
     const { rerender } = renderAt(calls[2], onNavigate)
@@ -69,7 +87,7 @@ describe('AgentInspector', () => {
     await userEvent.keyboard('{ArrowRight}')
     expect(onNavigate).toHaveBeenLastCalledWith(calls[3])
 
-    rerender(<AgentInspector session={session} bids={calls} call={calls[0]} onClose={vi.fn()} onNavigate={onNavigate} />)
+    rerender(<AgentInspector showPrompt session={session} bids={calls} call={calls[0]} onClose={vi.fn()} onNavigate={onNavigate} />)
     expect(screen.getByRole('button', { name: 'Earlier call' })).toBeDisabled()
     onNavigate.mockClear()
     await userEvent.keyboard('{ArrowLeft}')
@@ -83,7 +101,7 @@ describe('AgentInspector', () => {
     expect(screen.getByText('There was no reply text to show.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Later call' })).toBeEnabled()
 
-    rerender(<AgentInspector session={session} bids={calls} call={calls[4]} onClose={onClose} onNavigate={vi.fn()} />)
+    rerender(<AgentInspector showPrompt session={session} bids={calls} call={calls[4]} onClose={onClose} onNavigate={vi.fn()} />)
     expect(screen.getByText('Raw replies are recorded for rounds played from now on.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Later call' })).toBeDisabled()
 
@@ -105,7 +123,7 @@ describe('AgentInspector', () => {
       bid({ lot_number: 2, round: 1, player_ref: 'p2', player_id: 'Kestrel', bid: 30, outcome: 'leading' }),
       bid({ lot_number: 2, round: 2, bid: 0, outcome: 'pass', response_ms: null, reason: null }),
     ]
-    render(<AgentInspector session={owned} bids={bids} call={bids[1]} onClose={vi.fn()} onNavigate={vi.fn()} />)
+    render(<AgentInspector showPrompt session={owned} bids={bids} call={bids[1]} onClose={vi.fn()} onNavigate={vi.fn()} />)
     expect(screen.getByText('Lot 2, round 2')).toBeInTheDocument()
     expect(screen.getByText('Held by Kestrel')).toBeInTheDocument()
     expect(screen.getByText('Already owned Unicorn Horn at quality 9')).toBeInTheDocument()
@@ -116,7 +134,7 @@ describe('AgentInspector', () => {
 
   it('shows a round the agent sat out without a message or reply', () => {
     const satOut = bid({ lot_number: 1, round: 2, bid: null, reason: null, response_ms: null, outcome: 'skipped_leading' })
-    render(<AgentInspector session={session} bids={[...calls, satOut]} call={satOut} onClose={vi.fn()} onNavigate={vi.fn()} />)
+    render(<AgentInspector showPrompt session={session} bids={[...calls, satOut]} call={satOut} onClose={vi.fn()} onNavigate={vi.fn()} />)
     const drawer = screen.getByRole('dialog')
     expect(within(drawer).getByText('Was leading')).toBeInTheDocument()
     expect(within(drawer).getByText(/^Not asked\. It held the highest bid of 10/)).toBeInTheDocument()
@@ -130,7 +148,7 @@ describe('AgentInspector', () => {
   it('steps from a sit-out with buttons named for calls, not answers', async () => {
     const onNavigate = vi.fn()
     const satOut = bid({ lot_number: 2, round: 3, bid: null, reason: null, response_ms: null, outcome: 'skipped_leading' })
-    render(<AgentInspector session={session} bids={[...calls, satOut]} call={satOut} onClose={vi.fn()} onNavigate={onNavigate} />)
+    render(<AgentInspector showPrompt session={session} bids={[...calls, satOut]} call={satOut} onClose={vi.fn()} onNavigate={onNavigate} />)
     const drawer = screen.getByRole('dialog')
     expect(within(drawer).getByText('5 of 5')).toBeInTheDocument()
     expect(within(drawer).getByRole('button', { name: 'Later call' })).toBeDisabled()
@@ -140,7 +158,7 @@ describe('AgentInspector', () => {
   })
 
   it('renders nothing inside when the call belongs to nobody in the roster', () => {
-    render(<AgentInspector session={session} bids={calls} call={bid({ player_ref: 'ghost', player_id: 'Ghost' })} onClose={vi.fn()} onNavigate={vi.fn()} />)
+    render(<AgentInspector showPrompt session={session} bids={calls} call={bid({ player_ref: 'ghost', player_id: 'Ghost' })} onClose={vi.fn()} onNavigate={vi.fn()} />)
     expect(screen.queryByText('What it saw')).not.toBeInTheDocument()
   })
 })

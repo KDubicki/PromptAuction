@@ -18,6 +18,11 @@ import type {
   SessionSettings,
 } from '../types'
 
+/** The server answered that the thing asked for does not exist. */
+export function isNotFound(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 404
+}
+
 /** The backend's `detail` message when there is one, so admins see what to fix. */
 export function apiErrorMessage(error: unknown): string {
   if (isAxiosError(error)) {
@@ -288,5 +293,31 @@ export function useStartGameSession() {
   return useRosterMutation(async (sessionId: string) => {
     const { data } = await apiClient.post<GameSession>(`/game-sessions/${sessionId}/start`)
     return data
+  })
+}
+
+/** The game behind a player link, as the public watch API sends it: no prompts, no start blockers. */
+export function useWatchSession(token: string) {
+  return useQuery({
+    queryKey: ['watch', token],
+    queryFn: async (): Promise<GameSession> => {
+      const { data } = await apiClient.get<Omit<GameSession, 'start_blockers'>>(`/watch/${token}`)
+      return { ...data, start_blockers: [] }
+    },
+    // A link that leads nowhere will not start leading somewhere on a retry.
+    retry: (failures, error) => !isNotFound(error) && failures < 3,
+    refetchInterval: (query) =>
+      isNotFound(query.state.error) ? false : query.state.data?.status === 'running' ? LIVE_POLL_MS : IDLE_POLL_MS,
+  })
+}
+
+export function useWatchBids(token: string, live: boolean) {
+  return useQuery({
+    queryKey: ['watch-bids', token],
+    refetchInterval: live ? 3000 : false,
+    queryFn: async () => {
+      const { data } = await apiClient.get<SessionBid[]>(`/watch/${token}/bids`)
+      return data
+    },
   })
 }

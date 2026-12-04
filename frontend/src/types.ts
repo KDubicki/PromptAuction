@@ -60,7 +60,8 @@ export interface RosterEntry {
   current_version: number | null
   version_id: string | null
   version: number | null
-  prompt_text: string | null
+  /** Admin only: the public watch view never receives it. */
+  prompt_text?: string | null
   budget: number | null
   items: OwnedItem[]
 }
@@ -132,6 +133,8 @@ export interface GameSession {
   status: GameStatus
   roster: RosterEntry[]
   start_blockers: string[]
+  /** Admin only: the secret in the player link `/watch/<share_token>`. */
+  share_token?: string | null
   settings: SessionSettings
   required_items: string[]
   lots: Lot[]

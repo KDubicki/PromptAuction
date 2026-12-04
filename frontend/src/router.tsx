@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom'
 
+import { PublicLayout } from './layouts/PublicLayout'
 import { RequireAdmin } from './layouts/RequireAdmin'
 import { RootLayout } from './layouts/RootLayout'
 import { ThemeRoot } from './layouts/ThemeRoot'
@@ -8,6 +9,7 @@ import { AdminPage } from './pages/AdminPage'
 import { LeaderboardPage } from './pages/LeaderboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { SubmitPromptPage } from './pages/SubmitPromptPage'
+import { WatchPage } from './pages/WatchPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RouteError, ShellError } from './pages/RouteError'
 
@@ -18,6 +20,11 @@ export const router = createBrowserRouter([
     errorElement: <ShellError />,
     children: [
       { path: 'login', element: <LoginPage /> },
+      {
+        // Players open their game here from the organiser's link; no login, no way into the admin side.
+        element: <PublicLayout />,
+        children: [{ path: 'watch/:token', element: <WatchPage /> }],
+      },
       {
         element: <RequireAdmin />,
         children: [

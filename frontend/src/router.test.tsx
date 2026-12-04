@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { router } from './router'
 import * as hooks from './api/hooks'
 import { setAdminToken } from './auth'
+import { liveSession } from './test/liveFixtures'
 
 vi.mock('./components/GoogleFormSourcePanel', () => ({ GoogleFormSourcePanel: () => null }))
 vi.mock('./components/SessionsPanel', () => ({ SessionsPanel: () => null }))
@@ -22,6 +23,9 @@ vi.mock('./api/hooks', () => ({
   useGoogleFormStatus: vi.fn(() => ({ data: undefined })),
   useAdminCheck: vi.fn(() => ({ isSuccess: true, isPending: false, isError: false, data: { status: 'ok' } })),
   useLogin: vi.fn(() => ({ mutate: vi.fn(), isPending: false, error: null })),
+  isNotFound: vi.fn(() => false),
+  useWatchSession: vi.fn(() => ({ data: undefined, isLoading: true })),
+  useWatchBids: vi.fn(() => ({ data: [] })),
 }))
 
 function renderRouter() {
@@ -84,6 +88,23 @@ describe('router', () => {
     expect(screen.getByLabelText('Admin password')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/login')
     expect(router.state.location.search).toBe('?next=%2F')
+  })
+
+  it('opens a player link without a token on the watch page, not the login page', async () => {
+    window.localStorage.clear()
+    vi.mocked(hooks.useGameSessions).mockClear()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(hooks.useWatchSession).mockReturnValue({ data: liveSession({ name: 'Evening match', status: 'pending', auction: null, lots: [] }) } as any)
+    renderRouter()
+    await act(async () => {
+      await router.navigate('/watch/abc')
+    })
+    expect(router.state.location.pathname).toBe('/watch/abc')
+    expect(hooks.useWatchSession).toHaveBeenCalledWith('abc')
+    expect(screen.getByRole('heading', { name: "The game hasn't started yet" })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Log in' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+    expect(hooks.useGameSessions).not.toHaveBeenCalled()
   })
 
   it('renders the NotFoundPage for unknown routes', async () => {

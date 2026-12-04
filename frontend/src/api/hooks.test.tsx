@@ -32,6 +32,9 @@ import {
   usePrompts,
   useSyncGoogleForm,
   useUpdatePromptStatus,
+  useWatchBids,
+  useWatchSession,
+  isNotFound,
 } from './hooks'
 
 vi.mock('./client', () => ({
@@ -424,5 +427,69 @@ describe('admin login', () => {
     const failed = renderHook(() => useAdminCheck(), { wrapper })
     await waitFor(() => expect(failed.result.current.isError).toBe(true))
     expect(apiClient.get).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('watch hooks', () => {
+  beforeEach(() => {
+    vi.mocked(apiClient.get).mockReset()
+  })
+
+  function cachedOptions(client: QueryClient, queryKey: unknown[]) {
+    return client.getQueryCache().find({ queryKey })!.options as {
+      refetchInterval: (q: unknown) => number | false
+      retry: (failures: number, error: unknown) => boolean
+    }
+  }
+
+  it('isNotFound tells a 404 from other failures', () => {
+    expect(isNotFound(axiosError(404))).toBe(true)
+    expect(isNotFound(axiosError(500))).toBe(false)
+    expect(isNotFound(axiosError())).toBe(false)
+    expect(isNotFound(new Error('x'))).toBe(false)
+  })
+
+  it('useWatchSession loads the game behind a share token as a session without start blockers', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { id: 's1', name: 'Evening match', status: 'running', roster: [] } })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    )
+    const { result } = renderHook(() => useWatchSession('abc'), { wrapper })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(apiClient.get).toHaveBeenCalledWith('/watch/abc')
+    expect(result.current.data).toEqual({ id: 's1', name: 'Evening match', status: 'running', roster: [], start_blockers: [] })
+    expect(client.getQueryData(['watch', 'abc'])).toEqual(result.current.data)
+
+    const { refetchInterval, retry } = cachedOptions(client, ['watch', 'abc'])
+    const q = (data: unknown, error: unknown = null) => ({ state: { data, error } })
+    expect(refetchInterval(q({ status: 'running' }))).toBe(3000)
+    expect(refetchInterval(q({ status: 'pending' }))).toBe(15_000)
+    expect(refetchInterval(q(undefined))).toBe(15_000)
+    expect(refetchInterval(q(undefined, axiosError(404)))).toBe(false)
+    expect(retry(0, axiosError(404))).toBe(false)
+    expect(retry(0, axiosError(500))).toBe(true)
+    expect(retry(3, axiosError(500))).toBe(false)
+  })
+
+  it('useWatchBids loads the game’s bids and polls only while live', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: [{ lot_number: 1 }] })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    )
+    const { result } = renderHook(() => useWatchBids('abc', true), { wrapper })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(apiClient.get).toHaveBeenCalledWith('/watch/abc/bids')
+    expect(result.current.data).toEqual([{ lot_number: 1 }])
+    expect(client.getQueryCache().find({ queryKey: ['watch-bids', 'abc'] })!.options).toMatchObject({ refetchInterval: 3000 })
+
+    const idle = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const idleWrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={idle}>{children}</QueryClientProvider>
+    )
+    const quiet = renderHook(() => useWatchBids('abc', false), { wrapper: idleWrapper })
+    await waitFor(() => expect(quiet.result.current.isSuccess).toBe(true))
+    expect(idle.getQueryCache().find({ queryKey: ['watch-bids', 'abc'] })!.options).toMatchObject({ refetchInterval: false })
   })
 })

@@ -19,6 +19,11 @@ interface Props {
   call: SessionBid | null
   onClose: () => void
   onNavigate: (call: SessionBid) => void
+  /**
+   * Whether the agent's prompt may be shown. Players watching never see it,
+   * nor the message to the model, which carries it word for word.
+   */
+  showPrompt: boolean
 }
 
 function Section({ title, delay, children }: { title: string; delay: number; children: ReactNode }) {
@@ -74,7 +79,7 @@ function Reveal({ label, children }: { label: string; children: ReactNode }) {
  * The agent's side of one call: what it was shown, what it was told, what it
  * said, and why the auction took or ignored it.
  */
-export function AgentInspector({ session, bids, call, onClose, onNavigate }: Props) {
+export function AgentInspector({ session, bids, call, onClose, onNavigate, showPrompt }: Props) {
   const view = call ? buildAgentView(session, bids, call) : null
   const history = call ? callsOf(bids, call) : []
   const index = call ? history.findIndex((c) => sameCall(c, call)) : -1
@@ -280,13 +285,15 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
               </Box>
             </Section>
 
-            <Section title="Its instructions" delay={260}>
-              <Typography
-                sx={{ whiteSpace: 'pre-wrap', fontSize: '0.9375rem', p: 2, borderRadius: 2, bgcolor: 'action.hover', overflowWrap: 'anywhere' }}
-              >
-                {view.entry.prompt_text || 'No prompt text recorded for this session.'}
-              </Typography>
-            </Section>
+            {showPrompt && (
+              <Section title="Its instructions" delay={260}>
+                <Typography
+                  sx={{ whiteSpace: 'pre-wrap', fontSize: '0.9375rem', p: 2, borderRadius: 2, bgcolor: 'action.hover', overflowWrap: 'anywhere' }}
+                >
+                  {view.entry.prompt_text || 'No prompt text recorded for this session.'}
+                </Typography>
+              </Section>
+            )}
 
             {skipped ? (
               <Typography variant="body2" sx={{ ...fadeUp(320), color: 'text.secondary' }}>
@@ -294,7 +301,7 @@ export function AgentInspector({ session, bids, call, onClose, onNavigate }: Pro
               </Typography>
             ) : (
               <Stack spacing={1.25} sx={fadeUp(320)}>
-                <Reveal label="Exact message it received">{view.message}</Reveal>
+                {showPrompt && <Reveal label="Exact message it received">{view.message}</Reveal>}
                 {call.raw_response ? (
                   <Reveal label="Its raw reply">{call.raw_response}</Reveal>
                 ) : (
