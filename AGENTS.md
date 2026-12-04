@@ -122,7 +122,7 @@ The `dev-admin` password in `.env.example` and `docker-compose.yml` is for local
 | GET     | `/api/users`                    | List users                        |
 | GET     | `/api/users/{id}`               | Get user                          |
 | PATCH   | `/api/users/{id}`               | Update user                       |
-| POST    | `/api/game-sessions`            | Create game session; optional `settings` `{budget 1-1000000 (1000), lots_count 1-500 (12), max_rounds 1-100 (10)}` |
+| POST    | `/api/game-sessions`            | Create game session (gets a `share_token`); optional `settings` `{budget 1-1000000 (1000), lots_count 1-500 (12), max_rounds 1-100 (10)}` |
 | GET     | `/api/game-sessions`            | List game sessions                |
 | GET     | `/api/game-sessions/{id}`       | Get game session                  |
 | PATCH   | `/api/game-sessions/{id}`       | Rename / change status (running, paused, completed) / edit `settings` (pending only, else 409); resuming from paused resets void rounds and the failed-round streak |
@@ -145,6 +145,8 @@ The `dev-admin` password in `.env.example` and `docker-compose.yml` is for local
 | POST    | `/api/admin/google-form/sync`   | Pull new form responses now       |
 | DELETE  | `/api/admin/google-form`        | Disconnect the form               |
 | GET     | `/api/entry-form`               | Public link of the connected form |
+| GET     | `/api/watch/{share_token}`      | Public read-only game view (no prompt texts, emails or token) |
+| GET     | `/api/watch/{share_token}/bids` | Public bids of that game (`?lot_number=`) with reasons and raw replies |
 
 ## MongoDB Collections
 

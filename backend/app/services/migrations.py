@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from datetime import UTC, datetime
 from typing import Any
 
@@ -162,3 +163,15 @@ async def mark_void_tries(db: AsyncIOMotorDatabase) -> int:
     if marked_void:
         logger.info("Marked %d bids of void round tries", marked_void)
     return marked_void
+
+
+async def add_share_tokens(db: AsyncIOMotorDatabase) -> int:
+    """Give sessions created before share links existed a share token."""
+    lookup = {"share_token": {"$exists": False}}
+    missing = await db.game_sessions.find(lookup, {"_id": 1}).to_list(length=None)
+    for doc in missing:
+        token = secrets.token_urlsafe(16)
+        await db.game_sessions.update_one({"_id": doc["_id"]}, {"$set": {"share_token": token}})
+    if missing:
+        logger.info("Added share tokens to %d sessions", len(missing))
+    return len(missing)

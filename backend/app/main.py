@@ -8,12 +8,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.auth import require_admin
 from app.core.config import settings
 from app.db.mongo import mongo_manager
-from app.routers import admin, auth, game_sessions, google_forms, players, prompts, users
+from app.routers import admin, auth, game_sessions, google_forms, players, prompts, users, watch
 from app.services.config_service import config_service
 from app.services.game_engine import game_engine_service
 from app.services.google_forms import google_forms_service
 from app.services.llm.manager import llm_manager
-from app.services.migrations import mark_void_tries, migrate_prompts_to_players
+from app.services.migrations import add_share_tokens, mark_void_tries, migrate_prompts_to_players
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +26,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if mongo_manager.db is not None:
         await migrate_prompts_to_players(mongo_manager.db)
         await mark_void_tries(mongo_manager.db)
+        await add_share_tokens(mongo_manager.db)
 
     # Load game config from DB into cache (or use defaults if none stored yet)
     await config_service.get()
@@ -66,6 +67,7 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api")
 app.include_router(prompts.public_router, prefix="/api")
 app.include_router(google_forms.public_router, prefix="/api")
+app.include_router(watch.router, prefix="/api")
 for admin_router in (
     users.router,
     game_sessions.router,

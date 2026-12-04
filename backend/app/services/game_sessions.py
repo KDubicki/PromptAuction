@@ -16,6 +16,7 @@ from app.schemas.game import (
     GameStatus,
     LotOut,
     OwnedItemOut,
+    PublicGameSessionOut,
     RosterEntryOut,
     SessionSettings,
     StandingOut,
@@ -60,6 +61,17 @@ async def get_session(db: AsyncIOMotorDatabase, session_id: str) -> dict:
     if session is None:
         raise SessionError(SESSION_NOT_FOUND, 404)
     return session
+
+
+async def get_session_by_token(db: AsyncIOMotorDatabase, share_token: str) -> dict:
+    session = await db.game_sessions.find_one({"share_token": share_token})
+    if session is None:
+        raise SessionError(SESSION_NOT_FOUND, 404)
+    return session
+
+
+def to_public(out: GameSessionOut) -> PublicGameSessionOut:
+    return PublicGameSessionOut.model_validate(out.model_dump(exclude={"share_token", "start_blockers"}))
 
 
 async def _live_versions(db: AsyncIOMotorDatabase, roster: list[dict]) -> dict[str, tuple[str, dict | None]]:
@@ -123,6 +135,7 @@ async def session_to_out(db: AsyncIOMotorDatabase, doc: dict) -> GameSessionOut:
     return GameSessionOut(
         id=str(doc["_id"]),
         name=doc["name"],
+        share_token=doc.get("share_token"),
         status=doc["status"],
         roster=entries,
         start_blockers=_blockers(roster, live) if pending else [],
@@ -289,7 +302,10 @@ async def delete_session(db: AsyncIOMotorDatabase, session_id: str) -> None:
 
 
 async def list_bids(db: AsyncIOMotorDatabase, session_id: str, lot_number: int | None) -> list[BidOut]:
-    session = await get_session(db, session_id)
+    return await list_bids_of(db, await get_session(db, session_id), lot_number)
+
+
+async def list_bids_of(db: AsyncIOMotorDatabase, session: dict, lot_number: int | None) -> list[BidOut]:
     query: dict[str, Any] = {"session_id": str(session["_id"]), "lot_number": {"$exists": True}}
     if lot_number is not None:
         query["lot_number"] = lot_number

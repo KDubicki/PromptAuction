@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 from datetime import UTC, datetime
 from typing import Any
 
@@ -38,6 +39,7 @@ async def create_game_session(payload: GameSessionCreate) -> GameSessionOut:
     now = datetime.now(UTC)
     doc: dict[str, Any] = {
         "name": payload.name,
+        "share_token": secrets.token_urlsafe(16),
         "status": "pending",
         "roster": [],
         "started_at": None,

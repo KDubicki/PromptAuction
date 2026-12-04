@@ -55,6 +55,7 @@ class MongoManager:
             IndexModel([("roster.player_ref", ASCENDING)]),
             IndexModel([("status", ASCENDING)]),
             IndexModel([("created_at", ASCENDING)]),
+            IndexModel([("share_token", ASCENDING)], unique=True, sparse=True),
         ])
 
         await self.db.player_bids.create_indexes([

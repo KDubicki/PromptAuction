@@ -57,6 +57,16 @@ class RosterEntryOut(BaseModel):
     items: list[OwnedItemOut] = Field(default_factory=list)
 
 
+class PublicRosterEntryOut(BaseModel):
+    player_ref: str
+    name: str
+    current_version: int | None = None
+    version_id: str | None = None
+    version: int | None = None
+    budget: int | None = None
+    items: list[OwnedItemOut] = Field(default_factory=list)
+
+
 class LotOut(BaseModel):
     number: int
     item: str
@@ -109,9 +119,28 @@ class BidOut(BaseModel):
 class GameSessionOut(BaseModel):
     id: str
     name: str
+    share_token: str | None = None
     status: GameStatus
     roster: list[RosterEntryOut] = Field(default_factory=list)
     start_blockers: list[str] = Field(default_factory=list)
+    current_round: int = 0
+    current_iteration: int = 0
+    started_at: datetime | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+    settings: SessionSettings = Field(default_factory=SessionSettings)
+    required_items: list[str] = Field(default_factory=list)
+    lots: list[LotOut] = Field(default_factory=list)
+    auction: AuctionOut | None = None
+    standings: list[StandingOut] = Field(default_factory=list)
+    pause_reason: str | None = None
+
+
+class PublicGameSessionOut(BaseModel):
+    id: str
+    name: str
+    status: GameStatus
+    roster: list[PublicRosterEntryOut] = Field(default_factory=list)
     current_round: int = 0
     current_iteration: int = 0
     started_at: datetime | None = None
