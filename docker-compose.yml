@@ -13,6 +13,8 @@ services:
     container_name: promptauction-backend
     env_file:
       - ./backend/.env.example
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-dev-admin}
     ports:
       - "8000:8000"
     depends_on:

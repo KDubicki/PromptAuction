@@ -11,6 +11,7 @@ from app.schemas.google_forms import (
 from app.services.google_forms import GoogleFormsError, google_forms_service
 
 router = APIRouter(tags=["google-forms"])
+public_router = APIRouter(tags=["google-forms"])
 
 
 def _http_error(e: GoogleFormsError) -> HTTPException:
@@ -47,7 +48,7 @@ async def disconnect_google_form() -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/entry-form", response_model=PublicEntryForm)
+@public_router.get("/entry-form", response_model=PublicEntryForm)
 async def get_public_entry_form() -> PublicEntryForm:
     form = await google_forms_service.public_entry_form()
     if form is None:

@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     # Comma-separated browser origins allowed to call the API (the frontend's URL)
     cors_origins: str = "http://localhost:5173"
 
+    # Admin panel login (empty = nobody can log in)
+    admin_password: str = ""
+    admin_token_ttl_hours: float = 12
+
     # Webhook security
     webhook_secret: str = ""
 

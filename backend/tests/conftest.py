@@ -7,6 +7,8 @@ from httpx import ASGITransport, AsyncClient
 from mongomock_motor import AsyncMongoMockClient
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from app.core.auth import issue_admin_token, login_throttle
+from app.core.config import settings
 from app.db.mongo import mongo_manager
 from app.main import app
 from app.services.config_service import config_service
@@ -32,6 +34,20 @@ def _reset_singletons() -> Iterator[None]:
     _reset_all()
 
 
+@pytest.fixture(autouse=True)
+def _reset_login_throttle() -> Iterator[None]:
+    login_throttle.reset()
+    yield
+    login_throttle.reset()
+
+
+@pytest.fixture
+def admin_headers(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    monkeypatch.setattr(settings, "admin_password", "test-admin")
+    token, _ = issue_admin_token()
+    return {"Authorization": f"Bearer {token}"}
+
+
 @pytest.fixture
 def mock_db() -> AsyncIOMotorDatabase:
     """Wire an in-memory mongomock database into the mongo_manager singleton."""
@@ -43,15 +59,27 @@ def mock_db() -> AsyncIOMotorDatabase:
 
 
 @pytest.fixture
-async def client(mock_db: AsyncIOMotorDatabase) -> AsyncIterator[AsyncClient]:
+async def client(
+    mock_db: AsyncIOMotorDatabase, admin_headers: dict[str, str]
+) -> AsyncIterator[AsyncClient]:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test", headers=admin_headers) as ac:
+        yield ac
+
+
+@pytest.fixture
+async def anon_client(
+    mock_db: AsyncIOMotorDatabase, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[AsyncClient]:
+    monkeypatch.setattr(settings, "admin_password", "test-admin")
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
 
 
 @pytest.fixture
-async def client_no_db() -> AsyncIterator[AsyncClient]:
+async def client_no_db(admin_headers: dict[str, str]) -> AsyncIterator[AsyncClient]:
     """Client with mongo_manager.db left as None, for exercising 503 branches."""
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=admin_headers) as ac:
         yield ac

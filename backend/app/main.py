@@ -2,12 +2,13 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.auth import require_admin
 from app.core.config import settings
 from app.db.mongo import mongo_manager
-from app.routers import admin, game_sessions, google_forms, players, prompts, users
+from app.routers import admin, auth, game_sessions, google_forms, players, prompts, users
 from app.services.config_service import config_service
 from app.services.game_engine import game_engine_service
 from app.services.google_forms import google_forms_service
@@ -19,6 +20,8 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    if not settings.admin_password:
+        logger.warning("ADMIN_PASSWORD is not set; the admin panel stays locked")
     await mongo_manager.connect()
     if mongo_manager.db is not None:
         await migrate_prompts_to_players(mongo_manager.db)
@@ -60,12 +63,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(users.router, prefix="/api")
-app.include_router(game_sessions.router, prefix="/api")
-app.include_router(players.router, prefix="/api")
-app.include_router(prompts.router, prefix="/api")
-app.include_router(admin.router, prefix="/api")
-app.include_router(google_forms.router, prefix="/api")
+app.include_router(auth.router, prefix="/api")
+app.include_router(prompts.public_router, prefix="/api")
+app.include_router(google_forms.public_router, prefix="/api")
+for admin_router in (
+    users.router,
+    game_sessions.router,
+    players.router,
+    prompts.router,
+    admin.router,
+    google_forms.router,
+):
+    app.include_router(admin_router, prefix="/api", dependencies=[Depends(require_admin)])
 
 
 @app.get("/api/health")

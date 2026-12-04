@@ -17,6 +17,7 @@ from app.schemas.prompts import (
 from app.services.players import PlayerError, recompute_current_version, submit_from_outside
 
 router = APIRouter(prefix="/prompts", tags=["prompts"])
+public_router = APIRouter(prefix="/prompts", tags=["prompts"])
 
 
 def _prompt_doc_to_out(p: dict) -> PromptSubmissionOut:
@@ -41,7 +42,7 @@ def _verify_webhook_token(token: str | None) -> None:
         raise HTTPException(status_code=401, detail="Invalid webhook token")
 
 
-@router.post("/webhook", response_model=PromptSubmissionOut, status_code=status.HTTP_201_CREATED)
+@public_router.post("/webhook", response_model=PromptSubmissionOut, status_code=status.HTTP_201_CREATED)
 async def receive_prompt_webhook(
     payload: PromptSubmissionCreate,
     response: Response,

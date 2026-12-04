@@ -100,6 +100,10 @@ Frontend dev server: http://localhost:5173
 | `GOOGLE_SERVICE_ACCOUNT_FILE` | (empty)                    | Path to the Google service account key (JSON) |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | (empty)                    | Same key inline, one line (alternative to the file) |
 | `GOOGLE_FORMS_POLL_SECONDS`   | 30                         | How often the connected Google Form is pulled |
+| `ADMIN_PASSWORD`              | (empty)                    | Admin panel password; empty means nobody can log in |
+| `ADMIN_TOKEN_TTL_HOURS`       | 12                         | How long an admin login token stays valid |
+
+The `dev-admin` password in `.env.example` and `docker-compose.yml` is for local development only; set `ADMIN_PASSWORD` (e.g. export it before `docker compose up`) anywhere else.
 
 ### Frontend (`frontend/.env`)
 
@@ -112,6 +116,8 @@ Frontend dev server: http://localhost:5173
 | Method  | Endpoint                        | Description                       |
 |---------|----------------------------------|-----------------------------------|
 | GET     | `/api/health`                   | Health check                      |
+| POST    | `/api/auth/login`               | Admin login `{password}` → `{token, expires_at}`; 401 wrong password, 429 after 5 failures/min per IP |
+| GET     | `/api/auth/me`                  | 200 with a valid admin token, else 401 |
 | POST    | `/api/users`                    | Create user                       |
 | GET     | `/api/users`                    | List users                        |
 | GET     | `/api/users/{id}`               | Get user                          |
@@ -200,7 +206,7 @@ Frontend dev server: http://localhost:5173
 ## Pending Implementation (Placeholders)
 
 1. **LLM Service** (`backend/app/services/llm_service.py`) – real LLM API integration
-2. **Authentication** – no auth; admin panel is unprotected
+2. **Authentication** – admin panel protected by `ADMIN_PASSWORD`; no player accounts
 3. **WebSocket** – live updates from game engine to frontend
 4. **Tests** – no unit/integration tests
 5. **CI/CD** – no pipeline
