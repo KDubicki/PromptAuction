@@ -43,6 +43,7 @@ describe('router', () => {
     vi.mocked(hooks.usePrompts).mockReturnValue({ data: [] } as any)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     vi.mocked(hooks.useUpdatePromptStatus).mockReturnValue({ mutate: vi.fn() } as any)
+    vi.mocked(hooks.usePrompts).mockClear()
     setAdminToken('tok')
     await act(async () => {
       await router.navigate('/')
@@ -105,6 +106,19 @@ describe('router', () => {
     expect(screen.queryByRole('heading', { name: 'Log in' })).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
     expect(hooks.useGameSessions).not.toHaveBeenCalled()
+  })
+
+  it('opens /submit without a token, outside the admin chrome', async () => {
+    window.localStorage.clear()
+    renderRouter()
+    await act(async () => {
+      await router.navigate('/submit')
+    })
+    expect(router.state.location.pathname).toBe('/submit')
+    expect(screen.getByRole('heading', { name: 'Submit a prompt' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Log in' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+    expect(hooks.usePrompts).not.toHaveBeenCalled()
   })
 
   it('renders the NotFoundPage for unknown routes', async () => {

@@ -58,7 +58,7 @@ export function GamePage() {
         actions={
           session && (
           <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
-            <CopyViewLink sessionId={session.id} />
+            {session.share_token && <CopyViewLink shareToken={session.share_token} />}
             {watchable.length > 1 && (
               <TextField
                 select

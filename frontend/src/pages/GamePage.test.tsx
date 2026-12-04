@@ -61,7 +61,7 @@ describe('GamePage', () => {
     expect(screen.getByRole('heading', { name: 'Live game' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'No auction to watch yet' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Admin' })).toHaveAttribute('href', '/admin')
-    expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy player link' })).not.toBeInTheDocument()
   })
 
   it('shows the shape of the room while sessions load, not an empty room', () => {
@@ -83,6 +83,7 @@ describe('GamePage', () => {
     const { rerender } = renderWithProviders(<GamePage />)
     expect(screen.getByRole('heading', { name: "Can't load the auction" })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'No auction to watch yet' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Check that the backend is running/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalled()
 
@@ -143,7 +144,13 @@ describe('GamePage', () => {
     expect(screen.getByRole('heading', { name: 'Standings' })).toBeInTheDocument()
     expect(hooks.useSessionBids).toHaveBeenCalledWith('s1', undefined, true)
     expect(screen.queryByRole('combobox', { name: 'Session' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy player link' })).not.toBeInTheDocument()
+  })
+
+  it('offers the player link once the session has a share token', () => {
+    setup([liveSession({ share_token: 'tok' })], liveBids)
+    renderWithProviders(<GamePage />)
+    expect(screen.getByRole('button', { name: 'Copy player link' })).toBeInTheDocument()
   })
 
   it('takes a round asked again after no reply by its answers, and notes the try in the transcript', () => {

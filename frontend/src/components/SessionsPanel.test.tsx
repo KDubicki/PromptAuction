@@ -66,6 +66,34 @@ describe('SessionsPanel', () => {
     expect(screen.queryByRole('link', { name: /Session 3/ })).not.toBeInTheDocument()
   })
 
+  it('copies the player link of a session and confirms it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    setup([{ ...make('1', 'pending'), name: 'Spring cup', share_token: 'spring-tok' }, make('2', 'pending')])
+    render(
+      <NotifyProvider>
+        <SessionsPanel selectedId={null} onSelect={onSelect} />
+      </NotifyProvider>,
+    )
+    expect(screen.getAllByRole('button', { name: /Copy player link for/ })).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Copy player link for Spring cup' }))
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/watch/spring-tok`)
+    expect(await screen.findByText('Player link for Spring cup copied.')).toBeInTheDocument()
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('says when the player link could not be copied', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true })
+    setup([{ ...make('1', 'pending'), share_token: 'tok' }])
+    render(
+      <NotifyProvider>
+        <SessionsPanel selectedId={null} onSelect={onSelect} />
+      </NotifyProvider>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Copy player link for Session 1' }))
+    expect(await screen.findByText("Couldn't copy the player link.")).toBeInTheDocument()
+  })
+
   it('shows status labels and player counts', () => {
     setup([make('1', 'pending', 2), make('2', 'running', 1), make('3', 'paused'), make('4', 'completed')])
     render(<SessionsPanel selectedId={null} onSelect={onSelect} />)

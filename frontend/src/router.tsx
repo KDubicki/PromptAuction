@@ -11,6 +11,7 @@ import { LoginPage } from './pages/LoginPage'
 import { SubmitPromptPage } from './pages/SubmitPromptPage'
 import { WatchPage } from './pages/WatchPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { PublicError } from './pages/PublicError'
 import { RouteError, ShellError } from './pages/RouteError'
 
 export const router = createBrowserRouter([
@@ -23,7 +24,11 @@ export const router = createBrowserRouter([
       {
         // Players open their game here from the organiser's link; no login, no way into the admin side.
         element: <PublicLayout />,
-        children: [{ path: 'watch/:token', element: <WatchPage /> }],
+        errorElement: <PublicError />,
+        children: [
+          { path: 'watch/:token', element: <WatchPage /> },
+          { path: 'submit', element: <SubmitPromptPage /> },
+        ],
       },
       {
         element: <RequireAdmin />,
@@ -38,7 +43,6 @@ export const router = createBrowserRouter([
                   { index: true, element: <GamePage /> },
                   { path: 'admin', element: <AdminPage /> },
                   { path: 'leaderboard', element: <LeaderboardPage /> },
-                  { path: 'submit', element: <SubmitPromptPage /> },
                   { path: '*', element: <NotFoundPage /> },
                 ],
               },

@@ -44,7 +44,19 @@ export function RoomSkeleton() {
   )
 }
 
-export function RoomUnreachable({ message, retrying, onRetry }: { message: string; retrying: boolean; onRetry: () => void }) {
+const ADMIN_HINT = 'Check that the backend is running, then try again.'
+
+export function RoomUnreachable({
+  message,
+  retrying,
+  onRetry,
+  hint = ADMIN_HINT,
+}: {
+  message: string
+  retrying: boolean
+  onRetry: () => void
+  hint?: string
+}) {
   return (
     <Card sx={{ px: { xs: 2, sm: 4 }, py: { xs: 4, sm: 6 } }}>
       <Stack spacing={2} sx={{ alignItems: 'flex-start', maxWidth: 560 }}>
@@ -52,7 +64,7 @@ export function RoomUnreachable({ message, retrying, onRetry }: { message: strin
           Can't load the auction
         </Typography>
         <Typography sx={{ color: 'text.secondary' }}>
-          {message} Check that the backend is running, then try again.
+          {message} {hint}
         </Typography>
         <Button variant="outlined" onClick={onRetry} disabled={retrying}>
           {retrying ? 'Retrying…' : 'Try again'}

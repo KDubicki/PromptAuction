@@ -84,6 +84,10 @@ npm run dev
 
 Frontend dev server: http://localhost:5173
 
+## Admin vs player
+
+`/login`, `/watch/<share_token>` and `/submit` are public. Everything else needs the `ADMIN_PASSWORD` login. Players get the link of their game from the admin (the link button on a session row or "Copy player link" on the live page); the token is the only way in, and the public view never shows prompts. The frontend nginx falls back to `index.html` so these paths open directly.
+
 ## Environment Variables
 
 ### Backend (`backend/.env`)
@@ -191,6 +195,12 @@ The `dev-admin` password in `.env.example` and `docker-compose.yml` is for local
 | `frontend/src/types.ts`                  | TypeScript types                           |
 | `frontend/src/components/AdminPanel.tsx`  | Admin panel (accept/reject prompts)        |
 | `frontend/src/components/ActionArena.tsx` | Lot, hammer price, bid ladder, progress    |
+| `frontend/src/router.tsx`                 | Routes: public branch (watch, submit), admin branch |
+| `frontend/src/layouts/PublicLayout.tsx`   | Frame for public pages                     |
+| `frontend/src/pages/WatchPage.tsx`        | Player view of one game by share token     |
+| `frontend/src/pages/PublicError.tsx`      | Player-safe error screen                   |
+| `frontend/src/components/live/CopyViewLink.tsx` | Player link builder and copy button  |
+| `frontend/nginx.conf`                     | SPA fallback for the production image      |
 | `frontend/src/components/GoogleFormSourcePanel.tsx`| Connect the Google Form (admin)  |
 
 ## Coding Conventions

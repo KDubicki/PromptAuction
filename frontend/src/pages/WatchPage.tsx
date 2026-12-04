@@ -50,7 +50,12 @@ export function WatchPage() {
   }
   if (!session) {
     return isError && !isLoading ? (
-      <RoomUnreachable message={apiErrorMessage(error)} retrying={isFetching} onRetry={() => void refetch()} />
+      <RoomUnreachable
+        message={apiErrorMessage(error)}
+        hint="It keeps trying on its own; try again in a moment."
+        retrying={isFetching}
+        onRetry={() => void refetch()}
+      />
     ) : (
       <RoomSkeleton />
     )

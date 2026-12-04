@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
-import { Alert, Box, Button, ButtonBase, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, ButtonBase, IconButton, Stack, TextField, Typography } from '@mui/material'
+import LinkIcon from '@mui/icons-material/Link'
 
 import { useNotify } from './notify'
 import { Panel } from './Panel'
 import { SessionSettingsFields } from './SessionSettingsFields'
 import { SessionStatus } from './SessionStatus'
+import { playerLink } from './live/CopyViewLink'
 import { DEFAULT_SETTINGS, parseDraft, toDraft } from './sessionSettings'
 import { apiErrorMessage, useCreateGameSession, useGameSessions } from '../api/hooks'
 import { pluralize } from '../plural'
@@ -37,6 +39,15 @@ export function SessionsPanel({ selectedId, onSelect }: Props) {
       notify(`Created ${created.name}. Add players, then start it.`)
     } catch (e) {
       setCreateError(apiErrorMessage(e))
+    }
+  }
+
+  const copyPlayerLink = async (token: string, sessionName: string) => {
+    try {
+      await navigator.clipboard.writeText(playerLink(token))
+      notify(`Player link for ${sessionName} copied.`)
+    } catch {
+      notify("Couldn't copy the player link.", 'failed')
     }
   }
 
@@ -107,6 +118,16 @@ export function SessionsPanel({ selectedId, onSelect }: Props) {
                 {pluralize(session.roster.length, 'player')}
               </Typography>
             </ButtonBase>
+            {session.share_token && (
+              <IconButton
+                size="small"
+                aria-label={`Copy player link for ${session.name}`}
+                onClick={() => void copyPlayerLink(session.share_token ?? '', session.name)}
+                sx={{ flexShrink: 0 }}
+              >
+                <LinkIcon fontSize="small" />
+              </IconButton>
+            )}
             {session.lots.length > 0 && (
               <Button
                 component={RouterLink}

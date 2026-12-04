@@ -158,6 +158,8 @@ describe('WatchPage', () => {
     setup({ data: undefined, isError: true, error: new Error('x'), isFetching: false, refetch })
     renderWatch()
     expect(screen.getByRole('heading', { name: "Can't load the auction" })).toBeInTheDocument()
+    expect(screen.getByText(/It keeps trying on its own; try again in a moment\./)).toBeInTheDocument()
+    expect(screen.queryByText(/backend/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalled()
   })

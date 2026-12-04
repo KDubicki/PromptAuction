@@ -1,12 +1,10 @@
-import { useState } from 'react'
-import { Box, Button, Grid, Stack, TextField, Typography } from '@mui/material'
+import { Box, Grid, Stack, Typography } from '@mui/material'
 
 import { PageHeader } from '../components/PageHeader'
 import { Panel } from '../components/Panel'
-import { useEntryForm, usePrompts } from '../api/hooks'
+import { useEntryForm } from '../api/hooks'
 import { fadeUp } from '../motion'
 import { displayType, figureType, voiceType, weights } from '../theme'
-import type { PromptSource, PromptStatus, PromptSubmission } from '../types'
 import { usePageTitle } from '../usePageTitle'
 
 const GOOGLE_FORM_URL = import.meta.env.VITE_GOOGLE_FORM_URL as string | undefined
@@ -122,145 +120,6 @@ function Tips() {
   )
 }
 
-const STATUS: Record<PromptStatus, { label: string; meaning: string; color: string; border: string }> = {
-  accepted: {
-    label: 'Accepted',
-    meaning: 'In play from the next session that starts.',
-    color: 'primary.contrastText',
-    border: 'primary.main',
-  },
-  pending: {
-    label: 'Waiting for review',
-    meaning: 'An admin reads every prompt before it can play.',
-    color: 'text.primary',
-    border: 'text.secondary',
-  },
-  rejected: {
-    label: 'Not accepted',
-    meaning: 'Send a new version through the form.',
-    color: 'error.main',
-    border: 'error.main',
-  },
-}
-
-const SOURCE: Record<PromptSource, string> = {
-  google_forms: 'from the form',
-  webhook: 'via webhook',
-  admin: 'added by an admin',
-  migration: 'imported',
-}
-
-function StatusBadge({ status }: { status: PromptStatus }) {
-  const s = STATUS[status]
-  return (
-    <Typography
-      variant="overline"
-      sx={{
-        px: 1,
-        py: 0.25,
-        borderRadius: 1,
-        border: 1,
-        borderColor: s.border,
-        color: s.color,
-        bgcolor: status === 'accepted' ? 'primary.main' : 'transparent',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {s.label}
-    </Typography>
-  )
-}
-
-function Submission({ prompt }: { prompt: PromptSubmission }) {
-  const meta = [prompt.version ? `Version ${prompt.version}` : null, prompt.source ? SOURCE[prompt.source] : null]
-    .filter(Boolean)
-    .join(' · ')
-  return (
-    <Stack component="li" spacing={1.25} sx={{ ...fadeUp(0, 6), pt: 2, borderTop: 1, borderColor: 'divider' }}>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-        {meta && (
-          <Typography variant="overline" data-figure sx={{ color: 'text.secondary' }}>
-            {meta}
-          </Typography>
-        )}
-        <StatusBadge status={prompt.status} />
-      </Stack>
-      <Typography variant="body2" sx={{ ...voiceType, overflowWrap: 'anywhere' }}>
-        {prompt.prompt_text}
-      </Typography>
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        {STATUS[prompt.status].meaning}
-      </Typography>
-    </Stack>
-  )
-}
-
-function PromptStatusChecker() {
-  const [playerId, setPlayerId] = useState('')
-  const [searching, setSearching] = useState(false)
-
-  const { data: prompts = [], refetch, isFetching } = usePrompts(undefined)
-
-  const found = searching
-    ? prompts
-        .filter((p) => p.player_id.toLowerCase() === playerId.toLowerCase())
-        .sort((a, b) => (b.version ?? 0) - (a.version ?? 0))
-    : []
-
-  const handleCheck = () => {
-    setSearching(true)
-    refetch()
-  }
-
-  return (
-    <Panel title="Check your submission" slug={searching && found.length > 0 ? `${found.length} found` : undefined}>
-      <Stack spacing={2.5}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: 'stretch' }}>
-          <TextField
-            size="small"
-            label="Your player ID"
-            value={playerId}
-            onChange={(e) => {
-              setPlayerId(e.target.value)
-              setSearching(false)
-            }}
-            onKeyDown={(e) => e.key === 'Enter' && handleCheck()}
-            sx={{ flex: 1, minWidth: 0 }}
-          />
-          <Button
-            variant="outlined"
-            onClick={handleCheck}
-            disabled={!playerId.trim() || isFetching}
-            sx={{ flexShrink: 0 }}
-          >
-            {isFetching ? 'Checking…' : 'Check'}
-          </Button>
-        </Stack>
-
-        {!searching && (
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Enter the nick you used in the form to see every version you sent and where each one stands.
-          </Typography>
-        )}
-
-        {searching && found.length === 0 && (
-          <Typography sx={{ color: 'text.secondary' }}>
-            Nothing found for “{playerId}”. Check the ID you submitted with.
-          </Typography>
-        )}
-
-        {found.length > 0 && (
-          <Stack component="ol" aria-label="Your submissions, newest first" spacing={2} sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {found.map((p) => (
-              <Submission key={p.id} prompt={p} />
-            ))}
-          </Stack>
-        )}
-      </Stack>
-    </Panel>
-  )
-}
-
 export function SubmitPromptPage() {
   usePageTitle('Submit a prompt')
   const { data: entryForm } = useEntryForm()
@@ -312,7 +171,6 @@ export function SubmitPromptPage() {
         </Grid>
         <Grid size={{ xs: 12, lg: 5 }}>
           <Stack spacing={3} sx={{ position: { lg: 'sticky' }, top: { lg: 24 } }}>
-            <PromptStatusChecker />
             <Tips />
           </Stack>
         </Grid>
