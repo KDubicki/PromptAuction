@@ -1,11 +1,15 @@
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RootLayout } from './RootLayout'
+import { ThemeRoot } from './ThemeRoot'
 import * as hooks from '../api/hooks'
+import { getAdminToken, setAdminToken } from '../auth'
 import { liveSession } from '../test/liveFixtures'
+import { createTestQueryClient } from '../test/test-utils'
 
 vi.mock('../api/hooks', () => ({
   useGameSessions: vi.fn(() => ({ data: undefined })),
@@ -34,19 +38,24 @@ function stubWideViewport() {
   )
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, queryClient: QueryClient = createTestQueryClient()) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/" element={<RootLayout />}>
-          <Route index element={<div>Game content</div>} />
-          <Route path="admin" element={<div>Admin content</div>} />
-          <Route path="leaderboard" element={<div>Leaderboard content</div>} />
-          <Route path="submit" element={<div>Submit content</div>} />
-          <Route path="*" element={<div>Not found content</div>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/login" element={<div>Login content</div>} />
+          <Route element={<ThemeRoot />}>
+            <Route path="/" element={<RootLayout />}>
+              <Route index element={<div>Game content</div>} />
+              <Route path="admin" element={<div>Admin content</div>} />
+              <Route path="leaderboard" element={<div>Leaderboard content</div>} />
+              <Route path="submit" element={<div>Submit content</div>} />
+              <Route path="*" element={<div>Not found content</div>} />
+            </Route>
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -228,6 +237,21 @@ describe('RootLayout', () => {
       await user.type(screen.getByRole('combobox'), 'light theme{Enter}')
       expect(window.localStorage.getItem('promptauction:color-mode')).toBe('light')
     })
+  })
+
+  it('Log out clears the token and goes to /login', async () => {
+    const user = userEvent.setup()
+    stubWideViewport()
+    setAdminToken('tok')
+    const queryClient = createTestQueryClient()
+    queryClient.setQueryData(['auth', 'me'], { status: 'ok' })
+    renderAt('/admin', queryClient)
+
+    await user.click(screen.getByRole('button', { name: 'Log out' }))
+
+    expect(screen.getByText('Login content')).toBeInTheDocument()
+    expect(getAdminToken()).toBeNull()
+    expect(queryClient.getQueryData(['auth', 'me'])).toBeUndefined()
   })
 
   it('lands on the section a link points at', () => {

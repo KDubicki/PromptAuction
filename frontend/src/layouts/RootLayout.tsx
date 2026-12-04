@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState, type ElementType } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useState, type ElementType } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import EditNoteIcon from '@mui/icons-material/EditNote'
 import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined'
 import GavelIcon from '@mui/icons-material/Gavel'
+import LogoutIcon from '@mui/icons-material/Logout'
 import MenuIcon from '@mui/icons-material/Menu'
 import SearchIcon from '@mui/icons-material/Search'
 import TuneIcon from '@mui/icons-material/Tune'
 import {
   AppBar,
   Box,
+  Button,
   ButtonBase,
-  CssBaseline,
   Drawer,
   IconButton,
   List,
@@ -18,22 +20,21 @@ import {
   ListItemIcon,
   ListItemText,
   Stack,
-  ThemeProvider,
   Toolbar,
   useMediaQuery,
+  useTheme,
 } from '@mui/material'
 
 import { OnTheBlock } from './OnTheBlock'
+import { useThemePreference } from './themePreference'
 import { Wordmark } from './Wordmark'
 import { useGameSessions, usePrompts } from '../api/hooks'
+import { clearAdminToken } from '../auth'
 import { paletteShortcut } from '../commands'
 import { CommandPalette } from '../components/CommandPalette'
 import { LiveIndicator } from '../components/LiveIndicator'
-import { NotifyProvider } from '../components/Notifier'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { pluralize } from '../plural'
-import { buildTheme } from '../theme'
-import { useColorMode } from '../theme/useColorMode'
 
 interface NavItem {
   label: string
@@ -55,7 +56,7 @@ function isActive(pathname: string, path: string) {
 }
 
 export function RootLayout() {
-  const { mode, preference, setPreference } = useColorMode()
+  const { preference, setPreference } = useThemePreference()
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
   const { data: sessions } = useGameSessions()
@@ -64,8 +65,15 @@ export function RootLayout() {
   const live = sessions?.some((s) => s.status === 'running') ?? false
   const toReview = pendingPrompts?.length ?? 0
 
-  const theme = useMemo(() => buildTheme(mode), [mode])
+  const theme = useTheme()
   const permanent = useMediaQuery(theme.breakpoints.up('lg'))
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const logOut = () => {
+    clearAdminToken()
+    queryClient.clear()
+    navigate('/login')
+  }
   const close = () => setMobileOpen(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const openPalette = () => {
@@ -199,16 +207,17 @@ export function RootLayout() {
           <OnTheBlock session={onBlock} onNavigate={close} />
         </Box>
       )}
-      <Box sx={{ mt: 'auto', p: 2, borderTop: 1, borderColor: 'divider' }}>
+      <Stack spacing={1.5} sx={{ mt: 'auto', p: 2, borderTop: 1, borderColor: 'divider' }}>
         <ThemeSwitch preference={preference} onChange={setPreference} />
-      </Box>
+        <Button variant="outlined" startIcon={<LogoutIcon />} onClick={logOut}>
+          Log out
+        </Button>
+      </Stack>
     </Stack>
   )
 
   return (
-    <ThemeProvider theme={theme}>
-      <NotifyProvider>
-      <CssBaseline />
+    <>
       <Box
         component="a"
         href="#main"
@@ -289,7 +298,6 @@ export function RootLayout() {
         preference={preference}
         onTheme={setPreference}
       />
-      </NotifyProvider>
-    </ThemeProvider>
+    </>
   )
 }

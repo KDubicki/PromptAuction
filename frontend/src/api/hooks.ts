@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 
 import { apiClient } from './client'
+import { getAdminToken, setAdminToken } from '../auth'
 import type {
   GameStatus,
   EntryForm,
@@ -25,6 +26,42 @@ export function apiErrorMessage(error: unknown): string {
     if (!error.response) return 'Cannot reach the API server.'
   }
   return 'Something went wrong. Try again.'
+}
+
+interface LoginResult {
+  token: string
+  expires_at: string
+}
+
+const ADMIN_CHECK_KEY = ['auth', 'me'] as const
+
+export function useLogin() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (password: string) => {
+      const { data } = await apiClient.post<LoginResult>('/auth/login', { password })
+      return data
+    },
+    onSuccess: (data) => {
+      setAdminToken(data.token)
+      // The server just accepted this token; a check that failed before must not bounce the admin back.
+      queryClient.setQueryData(ADMIN_CHECK_KEY, { status: 'ok' })
+    },
+  })
+}
+
+/** Asks the server whether the stored admin token still holds. */
+export function useAdminCheck() {
+  return useQuery({
+    queryKey: ADMIN_CHECK_KEY,
+    queryFn: async () => {
+      const { data } = await apiClient.get<{ status: string }>('/auth/me')
+      return data
+    },
+    enabled: getAdminToken() !== null,
+    retry: false,
+    staleTime: 60_000,
+  })
 }
 
 const fallbackPrompts: PromptSubmission[] = [

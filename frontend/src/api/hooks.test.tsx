@@ -6,9 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from './client'
 import { AxiosError, AxiosHeaders } from 'axios'
 
+import { getAdminToken, setAdminToken } from '../auth'
 import {
   apiErrorMessage,
   useAddPromptVersion,
+  useAdminCheck,
   useAddToRoster,
   useConnectGoogleForm,
   useCreateGameSession,
@@ -18,6 +20,7 @@ import {
   useEntryForm,
   useGameSessions,
   useGoogleFormStatus,
+  useLogin,
   usePlayer,
   usePlayers,
   useRemoveFromRoster,
@@ -371,5 +374,55 @@ describe('useGameSessions refetch interval', () => {
     expect(interval(q([{ status: 'running' }]))).toBe(3000)
     expect(interval(q([{ status: 'paused' }]))).toBe(15_000)
     expect(interval(q(undefined))).toBe(15_000)
+  })
+})
+
+describe('admin login', () => {
+  beforeEach(() => {
+    vi.mocked(apiClient.get).mockReset()
+    vi.mocked(apiClient.post).mockReset()
+  })
+
+  it('useLogin posts the password, keeps the token and counts the admin as checked', async () => {
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { token: 'tok', expires_at: '2026-12-05T00:00:00Z' } })
+    const client = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    )
+    const { result } = renderHook(() => useLogin(), { wrapper })
+    await expect(result.current.mutateAsync('secret')).resolves.toEqual({ token: 'tok', expires_at: '2026-12-05T00:00:00Z' })
+    expect(apiClient.post).toHaveBeenCalledWith('/auth/login', { password: 'secret' })
+    expect(getAdminToken()).toBe('tok')
+    expect(client.getQueryData(['auth', 'me'])).toEqual({ status: 'ok' })
+  })
+
+  it('useLogin keeps no token when the password is wrong', async () => {
+    vi.mocked(apiClient.post).mockRejectedValueOnce(new Error('401'))
+    const { result } = renderHook(() => useLogin(), { wrapper: createWrapper() })
+    await expect(result.current.mutateAsync('nope')).rejects.toThrow('401')
+    expect(getAdminToken()).toBeNull()
+  })
+
+  it('useAdminCheck does not ask the server without a token', () => {
+    const { result } = renderHook(() => useAdminCheck(), { wrapper: createWrapper() })
+    expect(result.current.fetchStatus).toBe('idle')
+    expect(apiClient.get).not.toHaveBeenCalled()
+  })
+
+  it('useAdminCheck checks a stored token once, without retrying', async () => {
+    setAdminToken('tok')
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { status: 'ok' } })
+    const { result } = renderHook(() => useAdminCheck(), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(apiClient.get).toHaveBeenCalledWith('/auth/me')
+
+    vi.mocked(apiClient.get).mockRejectedValueOnce(new Error('401'))
+    const client = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    )
+    const failed = renderHook(() => useAdminCheck(), { wrapper })
+    await waitFor(() => expect(failed.result.current.isError).toBe(true))
+    expect(apiClient.get).toHaveBeenCalledTimes(2)
   })
 })
