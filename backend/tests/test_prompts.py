@@ -24,10 +24,28 @@ async def test_webhook_idempotent_on_form_response_id(client: AsyncClient) -> No
 
     assert first.status_code == 201
     assert second.status_code == 200
-    assert first.json()["id"] == second.json()["id"]
+    assert second.json() == {"duplicate": True, "form_response_id": "form-abc"}
 
     resp = await client.get("/api/prompts")
     assert len(resp.json()) == 1
+
+
+async def test_webhook_duplicate_does_not_echo_stored_submission(client: AsyncClient) -> None:
+    first = await client.post(
+        "/api/prompts/webhook",
+        json={"player_id": "Alice", "prompt_text": "ALICE-SECRET", "email": "alice@x.io", "form_response_id": "r1"},
+    )
+    second = await client.post(
+        "/api/prompts/webhook",
+        json={"player_id": "Mallory", "prompt_text": "other", "email": "m@x.io", "form_response_id": "r1"},
+    )
+
+    assert first.status_code == 201
+    assert second.status_code == 200
+    assert "ALICE-SECRET" not in second.text
+    assert "alice@x.io" not in second.text
+    assert "prompt_text" not in second.json()
+    assert "email" not in second.json()
 
 
 async def test_webhook_rejects_invalid_token(client: AsyncClient, monkeypatch) -> None:

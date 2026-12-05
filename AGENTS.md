@@ -141,7 +141,7 @@ The `dev-admin` password in `.env.example` and `docker-compose.yml` is for local
 | PATCH   | `/api/players/{id}`             | Rename / change email             |
 | DELETE  | `/api/players/{id}`             | Delete player and versions        |
 | POST    | `/api/players/{id}/versions`    | Add admin-written version         |
-| POST    | `/api/prompts/webhook`          | Webhook – submit prompt           |
+| POST    | `/api/prompts/webhook`          | Webhook – submit prompt (201 echoes the new submission; a repeated `form_response_id` gets 200 `{duplicate, form_response_id}` only) |
 | GET     | `/api/prompts`                  | List prompts (filter by status)   |
 | PATCH   | `/api/prompts/{id}/status`      | Update prompt status              |
 | GET     | `/api/admin/google-form`        | Google Form connection status     |
@@ -159,7 +159,7 @@ The `dev-admin` password in `.env.example` and `docker-compose.yml` is for local
 | `users`         | Legacy user data; not used by the game (players are in `players`) |
 | `players`       | Players (name, email, former names, current version) |
 | `ignored_form_responses` | Form responses of deleted players, skipped on sync |
-| `game_sessions` | Game sessions (status, round, iteration, roster with pinned prompt versions) |
+| `game_sessions` | Game sessions (status, round, iteration, roster with pinned prompt versions, random `share_token` with a unique index, used for player links) |
 | `prompts`       | Submitted prompts (player_id, text, status)       |
 | `google_form_source` | The connected Google Form and its sync state |
 | `player_bids`   | Bid history (player_id, item, amount, won)        |

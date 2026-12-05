@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from bson import ObjectId
-from fastapi import APIRouter, Header, HTTPException, Response, status
+from fastapi import APIRouter, Header, HTTPException, status
 from fastapi.responses import JSONResponse
 
 from app.core.config import settings
@@ -45,7 +45,6 @@ def _verify_webhook_token(token: str | None) -> None:
 @public_router.post("/webhook", response_model=PromptSubmissionOut, status_code=status.HTTP_201_CREATED)
 async def receive_prompt_webhook(
     payload: PromptSubmissionCreate,
-    response: Response,
     x_webhook_token: str | None = Header(default=None),
 ) -> PromptSubmissionOut | JSONResponse:
     _verify_webhook_token(x_webhook_token)
@@ -70,7 +69,7 @@ async def receive_prompt_webhook(
     if result.version is None:
         raise HTTPException(status_code=500, detail="Submission was not stored")
     if not result.created:
-        response.status_code = status.HTTP_200_OK
+        return JSONResponse({"duplicate": True, "form_response_id": payload.form_response_id})
     return _prompt_doc_to_out(result.version)
 
 

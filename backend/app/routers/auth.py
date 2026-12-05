@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import time
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
@@ -26,6 +27,10 @@ class LoginResponse(BaseModel):
     expires_at: datetime
 
 
+class AdminCheckResponse(BaseModel):
+    status: Literal["ok"]
+
+
 @router.post("/login", response_model=LoginResponse)
 async def login(body: LoginRequest, request: Request) -> LoginResponse:
     ip = request.client.host if request.client else "unknown"
@@ -44,6 +49,6 @@ async def login(body: LoginRequest, request: Request) -> LoginResponse:
     return LoginResponse(token=token, expires_at=expires_at)
 
 
-@router.get("/me", dependencies=[Depends(require_admin)])
-async def me() -> dict[str, str]:
-    return {"status": "ok"}
+@router.get("/me", response_model=AdminCheckResponse, dependencies=[Depends(require_admin)])
+async def me() -> AdminCheckResponse:
+    return AdminCheckResponse(status="ok")

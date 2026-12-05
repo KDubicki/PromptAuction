@@ -1,5 +1,5 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -69,11 +69,14 @@ describe('RequireAdmin', () => {
   it('sends the admin to log in when the server turns the token down, and drops it', async () => {
     setAdminToken('expired')
     vi.mocked(apiClient.get).mockRejectedValueOnce(unauthorized())
-    renderAt('/admin')
+    const queryClient = createTestQueryClient()
+    queryClient.setQueryData(['roster'], [{ prompt_text: 'secret' }])
+    renderAt('/admin', queryClient)
 
     expect(await screen.findByText('Login page ?next=%2Fadmin')).toBeInTheDocument()
     expect(screen.queryByText('Admin content')).not.toBeInTheDocument()
     expect(getAdminToken()).toBeNull()
+    await waitFor(() => expect(queryClient.getQueryCache().getAll()).toEqual([]))
   })
 
   it('keeps the token when the server cannot be reached, and checks again on request', async () => {

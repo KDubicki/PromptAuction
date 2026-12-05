@@ -130,7 +130,7 @@ async def test_duplicate_form_response_returns_existing(client: AsyncClient) -> 
         "/api/prompts/webhook", json={"player_id": "Dup", "prompt_text": "Once.", "form_response_id": "f1"}
     )
     assert (first.status_code, second.status_code) == (201, 200)
-    assert first.json()["id"] == second.json()["id"]
+    assert second.json() == {"duplicate": True, "form_response_id": "f1"}
 
 
 async def test_accepting_older_version_keeps_newer_current(client: AsyncClient) -> None:

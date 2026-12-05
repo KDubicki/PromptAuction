@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Box, Button, Card, CircularProgress, Stack, Typography } from '@mui/material'
 import { isAxiosError } from 'axios'
 
@@ -18,13 +19,17 @@ function FullPage({ children }: { children: ReactNode }) {
 export function RequireAdmin() {
   const { pathname, search } = useLocation()
   const check = useAdminCheck()
+  const queryClient = useQueryClient()
   const hasToken = getAdminToken() !== null
   const turnedDown = isAxiosError(check.error) && check.error.response?.status === 401
 
   // Only the server saying no ends the login; a backend that is down or slow keeps the token.
   useEffect(() => {
-    if (turnedDown) clearAdminToken()
-  }, [turnedDown])
+    if (turnedDown) {
+      clearAdminToken()
+      queryClient.clear()
+    }
+  }, [turnedDown, queryClient])
 
   if (!hasToken || turnedDown) {
     return <Navigate to={'/login?next=' + encodeURIComponent(pathname + search)} replace />
